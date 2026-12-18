@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gyanda Coffee — Library Wallet &amp; ESP32 Dispenser</title>
   <link rel="manifest" href="./manifest.json" />
+  <title>Gyanda Coffee — Library Wallet &amp; Dispenser</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -45,7 +45,7 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 52px;
+      height: 54px;
       border-radius: 9999px;
       background: linear-gradient(90deg, #c4763a 0%, #7a3e27 100%);
       outline: none;
@@ -71,306 +71,388 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
       cursor: grab;
     }
-    @keyframes pulse-ring {
-      0% { transform: scale(0.95); opacity: 0.7; }
-      70% { transform: scale(1.15); opacity: 0; }
-      100% { transform: scale(1.15); opacity: 0; }
-    }
-    .pulse-ring::after {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 9999px;
-      border: 2px solid currentColor;
-      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-    }
-    .qr-box svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
+    .qr-box svg { width: 100%; height: 100%; display: block; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Bar -->
+  <!-- Clean Top Header (No credentials, no config modals) -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-espresso-200/70">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl wallet-gradient text-white flex items-center justify-center shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl wallet-gradient text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="coffee" class="w-5 h-5"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-espresso-950 leading-none">Gyanda Coffee</h1>
-            <span id="header-price-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-espresso-100 text-espresso-800">₹15 / cup</span>
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-espresso-950 truncate">Gyanda Coffee</h1>
+            <span id="header-price-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-espresso-100 text-espresso-800 shrink-0">₹15 / cup</span>
           </div>
-          <p id="header-route-label" class="text-[11px] text-espresso-700/75 hidden sm:block">Gyanda Library &amp; Study Center</p>
+          <p class="text-[11px] text-espresso-700/75 hidden sm:block">Gyanda Library &amp; Study Center</p>
         </div>
       </div>
 
-      <!-- Owner Navigation -->
-      <nav id="owner-nav-pills" class="hidden flex items-center bg-espresso-100/80 p-1 rounded-xl gap-1" aria-label="Owner Pages">
-        <a href="#/owner" id="nav-owner" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-espresso-950 shadow-sm">
-          Owner Counter
-        </a>
-        <a href="#/esp32" id="nav-esp32" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-espresso-800 hover:text-espresso-950 flex items-center gap-1.5">
-          <span id="nav-esp-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          ESP32 Monitor
-        </a>
+      <!-- Desktop Multi-Tab Bar (Customer) -->
+      <nav id="desktop-cust-tabs" class="hidden md:hidden items-center bg-espresso-100/80 p-1 rounded-xl gap-1" aria-label="Consumer Tabs">
+        <button data-ctab="dashboard" class="ctab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Dashboard</button>
+        <button data-ctab="pour" class="ctab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Pour Coffee</button>
+        <button data-ctab="topup" class="ctab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Top-Up QR</button>
+        <button data-ctab="history" class="ctab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">History</button>
       </nav>
 
-      <!-- Right Controls -->
-      <div class="flex items-center gap-2">
-        <button id="btn-refresh-live" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-800 transition" title="Sync latest data">
+      <!-- Desktop Multi-Tab Bar (Owner) -->
+      <nav id="desktop-owner-tabs" class="hidden md:hidden items-center bg-espresso-100/80 p-1 rounded-xl gap-1" aria-label="Owner Tabs">
+        <button data-otab="dashboard" class="otab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Dashboard</button>
+        <button data-otab="topup" class="otab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Counter Top-Up</button>
+        <button data-otab="consumers" class="otab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Consumers</button>
+        <button data-otab="machine" class="otab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">Machine &amp; Price</button>
+      </nav>
+
+      <!-- Right Actions -->
+      <div id="header-auth-actions" class="hidden items-center gap-2 shrink-0">
+        <button id="btn-sync-now" class="p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-800 flex items-center gap-1.5 transition" title="Refresh data">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Sync</span>
+          <span class="hidden sm:inline">Refresh</span>
         </button>
-        <button id="btn-open-config" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-800 transition">
-          <span id="mode-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="mode-label">Supabase Live</span>
-          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
-        </button>
-        <button id="btn-sign-out" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-xs font-bold text-espresso-900 transition">
+        <button id="btn-sign-out" class="px-2.5 py-1.5 rounded-xl bg-espresso-100 hover:bg-espresso-200 text-xs font-bold text-espresso-900 flex items-center gap-1.5 transition">
           <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          <span>Sign Out</span>
+          <span class="hidden sm:inline">Sign Out</span>
         </button>
       </div>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-24 md:pb-8">
 
-    <!-- ==================== PAGE 1: AUTH PAGE (#/auth) ==================== -->
+    <!-- ==================== AUTH PAGE ==================== -->
     <section id="page-auth" class="max-w-md mx-auto py-4 space-y-5">
       <div class="bg-white rounded-3xl border border-espresso-200/80 p-6 sm:p-7 shadow-sm space-y-5">
         <div class="text-center space-y-1.5">
           <div class="w-12 h-12 rounded-2xl wallet-gradient text-white flex items-center justify-center mx-auto shadow">
-            <i data-lucide="key-round" class="w-6 h-6"></i>
+            <i data-lucide="coffee" class="w-6 h-6"></i>
           </div>
           <h2 class="font-extrabold text-xl text-espresso-950">Gyanda Library Coffee</h2>
-          <p class="text-xs text-espresso-700/80">Sign in as a library member or counter owner, or register a new coffee wallet.</p>
+          <p class="text-xs text-espresso-700/80">Sign in to your coffee wallet or register as a new library member.</p>
         </div>
 
         <div class="grid grid-cols-2 bg-espresso-100/80 p-1 rounded-xl gap-1">
           <button type="button" id="tab-signin" class="py-2 rounded-lg text-xs font-bold bg-white text-espresso-950 shadow-sm transition">Sign In</button>
-          <button type="button" id="tab-signup" class="py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition">Register Account</button>
+          <button type="button" id="tab-signup" class="py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition">Register</button>
         </div>
 
-        <!-- Sign In Form -->
         <form id="form-signin" class="space-y-3.5">
           <div>
             <label for="signin-email" class="block text-xs font-semibold text-espresso-800 mb-1">Email Address</label>
-            <input id="signin-email" type="email" required placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signin-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
           <div>
             <label for="signin-password" class="block text-xs font-semibold text-espresso-800 mb-1">Password</label>
-            <input id="signin-password" type="password" required placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signin-password" type="password" required autocomplete="current-password" placeholder="Enter your password" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
-          <p id="signin-error" class="hidden text-xs font-semibold text-red-600"></p>
+          <p id="signin-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
           <button id="btn-signin-submit" type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
             Sign In
           </button>
 
-          <!-- Demo Quick-Fill (only active in Demo Mode) -->
-          <div id="demo-quick-login" class="hidden pt-2 border-t border-espresso-100 space-y-2">
-            <p class="text-[11px] font-semibold text-espresso-700/75 text-center">Demo Mode Quick Login</p>
+          <!-- Only shown if offline preview cannot reach Supabase -->
+          <div id="offline-preview-btns" class="hidden pt-3 border-t border-espresso-100 space-y-2">
+            <p class="text-[11px] font-semibold text-espresso-700/75 text-center">Offline Preview Quick Access</p>
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="btn-demo-consumer" class="py-2 px-2.5 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900 transition">
-                Consumer Page
-              </button>
-              <button type="button" id="btn-demo-owner" class="py-2 px-2.5 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900 transition">
-                Owner Page
-              </button>
+              <button type="button" id="btn-preview-consumer" class="py-2 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900">Consumer View</button>
+              <button type="button" id="btn-preview-owner" class="py-2 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900">Owner View</button>
             </div>
           </div>
         </form>
 
-        <!-- Register Form -->
         <form id="form-signup" class="hidden space-y-3">
           <div>
             <label for="signup-name" class="block text-xs font-semibold text-espresso-800 mb-1">Full Name</label>
-            <input id="signup-name" type="text" required placeholder="e.g. Ananya Singh" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signup-name" type="text" required autocomplete="name" placeholder="e.g. Ananya Singh" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
           <div>
             <label for="signup-email" class="block text-xs font-semibold text-espresso-800 mb-1">Email Address</label>
-            <input id="signup-email" type="email" required placeholder="ananya@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signup-email" type="email" required autocomplete="email" placeholder="ananya@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
           <div>
             <label for="signup-phone" class="block text-xs font-semibold text-espresso-800 mb-1">Phone Number</label>
-            <input id="signup-phone" type="tel" required placeholder="9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signup-phone" type="tel" required autocomplete="tel" placeholder="9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
           <div>
             <label for="signup-password" class="block text-xs font-semibold text-espresso-800 mb-1">Create Password (min 6 chars)</label>
-            <input id="signup-password" type="password" minlength="6" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <input id="signup-password" type="password" minlength="6" required autocomplete="new-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
-          <p id="signup-error" class="hidden text-xs font-semibold text-red-600"></p>
+          <p id="signup-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
           <button id="btn-signup-submit" type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
-            Create Consumer Wallet
+            Create Coffee Wallet
           </button>
         </form>
       </div>
     </section>
 
-    <!-- ==================== PAGE 2: CUSTOMER PAGE (#/customer) ==================== -->
+    <!-- ==================== CUSTOMER MULTI-TAB APP ==================== -->
     <section id="page-customer" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-espresso-200/70 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-full bg-espresso-100 text-espresso-800 font-bold text-sm flex items-center justify-center" id="cust-avatar">U</div>
-          <div>
-            <div class="flex items-center gap-2">
-              <span id="cust-name-display" class="text-sm font-bold text-espresso-950">Member</span>
-              <span id="cust-id-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-espresso-100 text-espresso-800">LIB-101</span>
+
+      <!-- CUSTOMER TAB 1: DASHBOARD -->
+      <div id="ctab-dashboard" class="space-y-5">
+        <!-- Greeting Strip -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div id="cust-avatar" class="w-11 h-11 rounded-2xl bg-espresso-200/70 text-espresso-900 font-extrabold text-sm flex items-center justify-center">U</div>
+            <div>
+              <h2 id="cust-greeting" class="font-extrabold text-lg text-espresso-950 leading-tight">Welcome back</h2>
+              <p class="text-xs text-espresso-700/80"><span id="cust-id-badge" class="font-mono font-bold text-espresso-900">LIB-101</span> · <span id="cust-email-label"></span></p>
             </div>
-            <p id="cust-contact-display" class="text-xs text-espresso-700/75"></p>
+          </div>
+          <div id="cust-machine-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Machine Ready</span>
           </div>
         </div>
-        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">Verified Member</span>
+
+        <!-- Hero Wallet Card -->
+        <div class="wallet-gradient text-white rounded-3xl p-6 shadow-lg relative overflow-hidden">
+          <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/5 pointer-events-none"></div>
+          <p class="text-xs uppercase tracking-wider text-espresso-200/80 font-semibold">Available Wallet Balance</p>
+          <div class="mt-1.5 flex items-baseline gap-3 flex-wrap">
+            <span id="cust-balance" class="text-4xl sm:text-5xl font-extrabold tracking-tight">₹0</span>
+            <span id="cust-cups-left" class="text-sm font-bold text-espresso-100 bg-white/15 px-3 py-1 rounded-full">0 cups left</span>
+          </div>
+
+          <div id="cust-low-balance" class="hidden mt-4 px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-300/30 text-amber-100 text-xs font-medium flex items-center gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+            <span>Low balance — visit the Gyanda Library counter with your Top-Up QR.</span>
+          </div>
+
+          <div class="mt-6 grid grid-cols-2 gap-3">
+            <button id="btn-dash-go-pour" class="py-3.5 px-4 rounded-2xl bg-white text-espresso-950 font-bold text-sm shadow-md hover:bg-espresso-50 transition flex items-center justify-center gap-2">
+              <i data-lucide="qr-code" class="w-4 h-4 text-espresso-700"></i>
+              <span id="btn-dash-pour-label">Pour (₹15)</span>
+            </button>
+            <button id="btn-dash-go-topup" class="py-3.5 px-4 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="wallet" class="w-4 h-4"></i>
+              <span>Top-Up Pass</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Stats Grid -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-espresso-700/80">Cup Price</p>
+            <p id="cust-stat-price" class="mt-1 text-xl font-extrabold text-espresso-950">₹15</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-espresso-700/80">Cups Enjoyed</p>
+            <p id="cust-stat-cups" class="mt-1 text-xl font-extrabold text-espresso-950">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-espresso-700/80">Total Topped Up</p>
+            <p id="cust-stat-topups" class="mt-1 text-xl font-extrabold text-emerald-700">₹0</p>
+          </div>
+        </div>
+
+        <!-- Recent Activity Preview -->
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-sm text-espresso-950">Recent Activity</h3>
+            <button id="btn-dash-view-all-tx" class="text-xs font-bold text-espresso-700 hover:text-espresso-950">View all →</button>
+          </div>
+          <div id="cust-dash-tx-list" class="divide-y divide-espresso-100"></div>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-7 space-y-5">
-          <div class="wallet-gradient text-white rounded-3xl p-6 shadow-lg relative overflow-hidden">
-            <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/5 pointer-events-none"></div>
-            <div class="absolute -left-8 -bottom-12 w-36 h-36 rounded-full bg-espresso-400/10 pointer-events-none"></div>
+      <!-- CUSTOMER TAB 2: POUR / SCAN -->
+      <div id="ctab-pour" class="hidden max-w-lg mx-auto space-y-5">
+        <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-extrabold text-lg text-espresso-950">Pour Fresh Coffee</h2>
+              <p class="text-xs text-espresso-700/80">Place your cup under the nozzle, scan the dispenser, and slide to pour.</p>
+            </div>
+            <span id="pour-tab-price" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-espresso-100 text-espresso-900">₹15</span>
+          </div>
 
-            <div class="flex items-start justify-between gap-3 relative z-10">
-              <div>
-                <p class="text-xs uppercase tracking-wider text-espresso-200/80 font-semibold">Gyanda Coffee Wallet</p>
-                <div class="mt-1.5 flex items-baseline gap-2.5">
-                  <span id="cust-balance" class="text-4xl sm:text-5xl font-extrabold tracking-tight">₹0</span>
-                  <span id="cust-cups-left" class="text-sm font-semibold text-espresso-200 bg-white/10 px-2.5 py-1 rounded-full">0 cups left</span>
+          <!-- Camera Scanner Box -->
+          <div class="relative rounded-2xl overflow-hidden bg-espresso-950 aspect-video flex items-center justify-center">
+            <video id="qr-video" class="hidden w-full h-full object-cover" playsinline muted></video>
+            <div id="qr-camera-fallback" class="text-center p-5 text-espresso-200 space-y-2.5">
+              <i data-lucide="camera" class="w-9 h-9 mx-auto text-espresso-400"></i>
+              <p class="text-xs">Scan the QR sticker on the coffee machine, or select dispenser directly below.</p>
+              <button type="button" id="btn-start-camera" class="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
+                Enable Camera Scanner
+              </button>
+            </div>
+            <div class="absolute inset-5 border-2 border-dashed border-espresso-300/60 rounded-xl pointer-events-none"></div>
+          </div>
+
+          <!-- Selected Machine Confirmation + Slide to Pour -->
+          <div class="rounded-2xl bg-espresso-50 border border-espresso-200 p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-espresso-900 text-white flex items-center justify-center">
+                  <i data-lucide="coffee" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="font-bold text-sm text-espresso-950">Gyanda Dispenser #1</p>
+                  <p class="text-[11px] font-mono text-espresso-700">MACHINE-LIB-01</p>
                 </div>
               </div>
-              <div id="cust-machine-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Machine Online</span>
-              </div>
+              <span id="pour-bal-pill" class="text-xs font-bold text-espresso-800">Bal: ₹0</span>
             </div>
 
-            <div id="cust-low-balance" class="hidden mt-4 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-300/30 text-amber-100 text-xs font-medium flex items-center gap-2 relative z-10">
-              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
-              <span>Low balance — top up at the Gyanda Library counter using your QR code.</span>
-            </div>
-
-            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-10">
-              <button id="btn-scan-machine" class="w-full py-3.5 px-4 rounded-2xl bg-white text-espresso-950 font-bold text-sm shadow-md hover:bg-espresso-50 active:scale-[0.99] transition flex items-center justify-center gap-2">
-                <i data-lucide="qr-code" class="w-5 h-5 text-espresso-700"></i>
-                <span id="btn-scan-label">Scan to Pour (₹15)</span>
-              </button>
-              <button id="btn-jump-topup" class="w-full py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
-                <i data-lucide="wallet" class="w-4 h-4"></i>
-                <span>Counter Top-Up QR</span>
-              </button>
+            <div class="relative">
+              <input id="slide-to-pour-input" type="range" min="0" max="100" value="0" class="pour-slider" />
+              <span id="slide-to-pour-label" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tracking-wide uppercase pl-8">
+                Slide right to pour ₹15 →
+              </span>
             </div>
           </div>
 
-          <!-- Active Dispense Progress Banner -->
-          <div id="cust-dispense-status" class="hidden bg-white rounded-2xl border-2 border-espresso-400 p-4 shadow-sm">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2">
-                <span class="relative w-3 h-3 rounded-full bg-espresso-600 text-espresso-600 pulse-ring"></span>
-                <p id="dispense-status-title" class="font-bold text-sm text-espresso-950">Verifying HMAC-SHA256 &amp; Pouring...</p>
-              </div>
-              <span id="dispense-countdown" class="text-xs font-mono font-bold text-espresso-700">6.0s</span>
+          <!-- Active Pour Progress -->
+          <div id="cust-dispense-status" class="hidden rounded-2xl border-2 border-espresso-500 bg-espresso-50/70 p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <p id="dispense-status-title" class="font-bold text-sm text-espresso-950">Pouring Coffee...</p>
+              <span id="dispense-countdown" class="text-xs font-mono font-bold text-espresso-800">6.0s</span>
             </div>
-            <div class="w-full h-2.5 bg-espresso-100 rounded-full overflow-hidden">
-              <div id="dispense-progress-bar" class="h-full bg-espresso-600 rounded-full transition-all duration-100" style="width: 0%"></div>
+            <div class="w-full h-2.5 bg-espresso-200 rounded-full overflow-hidden">
+              <div id="dispense-progress-bar" class="h-full bg-espresso-700 rounded-full transition-all duration-100" style="width: 0%"></div>
             </div>
-            <p id="dispense-status-sub" class="mt-2 text-xs text-espresso-700/80">Relay active on MACHINE-LIB-01. Please keep your cup steady.</p>
-          </div>
-
-          <!-- Wallet History -->
-          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
-                <i data-lucide="history" class="w-4 h-4 text-espresso-600"></i>
-                Recent Activity
-              </h2>
-              <span id="cust-tx-count" class="text-xs text-espresso-700/70 font-medium">0 entries</span>
-            </div>
-            <div id="cust-tx-list" class="divide-y divide-espresso-100 max-h-80 overflow-y-auto"></div>
+            <p id="dispense-status-sub" class="text-xs text-espresso-800">Please keep your cup steady under the nozzle.</p>
           </div>
         </div>
+      </div>
 
-        <!-- Right Column: Top-Up Area -->
-        <div id="topup-card" class="lg:col-span-5 space-y-5">
-          <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm flex flex-col items-center text-center">
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-espresso-100 text-espresso-800">Counter Top-Up Pass</span>
-            <h2 class="mt-2 font-extrabold text-lg text-espresso-950">Add Money at Library Desk</h2>
-            <p class="mt-1 text-xs text-espresso-700/80 max-w-xs">
-              Show this QR code at the Gyanda counter, pay via <strong>Cash or UPI</strong> (0% fee), and tap <strong>Sync</strong> to see your updated balance.
-            </p>
+      <!-- CUSTOMER TAB 3: TOP-UP PASS -->
+      <div id="ctab-topup" class="hidden max-w-md mx-auto">
+        <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm flex flex-col items-center text-center space-y-4">
+          <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-espresso-100 text-espresso-800">Library Counter Pass</span>
+          <div>
+            <h2 class="font-extrabold text-lg text-espresso-950">Top Up at Gyanda Desk</h2>
+            <p class="mt-1 text-xs text-espresso-700/80">Show this QR code at the counter and pay via <strong>Cash or UPI</strong> (0% fee). Your wallet updates immediately.</p>
+          </div>
 
-            <div class="mt-5 p-4 rounded-2xl bg-espresso-50 border border-espresso-200/80">
-              <div id="cust-qr-container" class="qr-box w-44 h-44 bg-white p-2 rounded-xl shadow-inner mx-auto"></div>
-              <div class="mt-3 flex items-center justify-center gap-2">
-                <span id="cust-qr-code-text" class="font-mono font-bold text-sm text-espresso-950 tracking-wider">LIB-101</span>
-                <button id="btn-copy-id" class="p-1.5 rounded-lg hover:bg-espresso-200/60 text-espresso-700 transition" title="Copy Member ID">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-5 w-full bg-espresso-50/70 rounded-2xl p-3.5 text-left">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-espresso-700/80 mb-2">Popular Counter Top-Ups</p>
-              <div id="topup-packs-grid" class="grid grid-cols-3 gap-2 text-center"></div>
+          <div class="p-4 rounded-2xl bg-espresso-50 border border-espresso-200/80">
+            <div id="cust-qr-container" class="qr-box w-48 h-48 bg-white p-2.5 rounded-xl shadow-inner mx-auto"></div>
+            <div class="mt-3 flex items-center justify-center gap-2">
+              <span id="cust-qr-code-text" class="font-mono font-extrabold text-base text-espresso-950 tracking-wider">LIB-101</span>
+              <button id="btn-copy-id" class="p-1.5 rounded-lg hover:bg-espresso-200/70 text-espresso-700 transition" title="Copy Member ID">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+              </button>
             </div>
           </div>
+
+          <div class="w-full bg-espresso-50/70 rounded-2xl p-3.5 text-left">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-espresso-700/80 mb-2">Cup Value Guide</p>
+            <div id="topup-packs-grid" class="grid grid-cols-3 gap-2 text-center"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER TAB 4: HISTORY -->
+      <div id="ctab-history" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl border border-espresso-200/70 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-extrabold text-base text-espresso-950">Wallet History</h2>
+            <div class="flex items-center bg-espresso-100/80 p-1 rounded-xl gap-1">
+              <button data-txfilter="ALL" class="txfilter-btn px-3 py-1 rounded-lg text-xs font-bold bg-white text-espresso-950 shadow-sm">All</button>
+              <button data-txfilter="TOPUP" class="txfilter-btn px-3 py-1 rounded-lg text-xs font-bold text-espresso-700">Top-Ups</button>
+              <button data-txfilter="DISPENSE" class="txfilter-btn px-3 py-1 rounded-lg text-xs font-bold text-espresso-700">Coffee</button>
+            </div>
+          </div>
+          <div id="cust-tx-list" class="divide-y divide-espresso-100"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== PAGE 3: OWNER COUNTER PAGE (#/owner) ==================== -->
+    <!-- ==================== OWNER MULTI-TAB APP ==================== -->
     <section id="page-owner" class="hidden space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-extrabold text-xl text-espresso-950">Gyanda Owner &amp; Counter Dashboard</h2>
-          <p class="text-xs text-espresso-700/80">Authenticated Owner Session · Dynamic Pricing &amp; Consumer Directory</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-show-machine-qr" class="px-3 py-2 rounded-xl bg-white border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-900 flex items-center gap-1.5 shadow-sm">
-            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-            Machine QR Sticker
+
+      <!-- OWNER TAB 1: DASHBOARD -->
+      <div id="otab-dashboard" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-xl text-espresso-950">Owner Dashboard</h2>
+            <p class="text-xs text-espresso-700/80">Gyanda Library Coffee · Live Counter &amp; Dispenser Overview</p>
+          </div>
+          <button id="btn-owner-dash-topup" class="px-4 py-2 rounded-xl wallet-gradient text-white text-xs font-bold shadow-sm hover:opacity-95 transition flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            Credit Wallet
           </button>
         </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-xs text-espresso-700/80 font-medium">Counter Cash</p>
+            <p id="kpi-cash" class="mt-1 text-2xl font-extrabold text-emerald-700">₹0</p>
+            <p class="text-[11px] text-espresso-700/60 mt-0.5">Cash collected</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-xs text-espresso-700/80 font-medium">Counter UPI</p>
+            <p id="kpi-upi" class="mt-1 text-2xl font-extrabold text-indigo-700">₹0</p>
+            <p class="text-[11px] text-espresso-700/60 mt-0.5">0% fee UPI</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-xs text-espresso-700/80 font-medium">Cups Dispensed</p>
+            <p id="kpi-cups" class="mt-1 text-2xl font-extrabold text-espresso-950">0</p>
+            <p id="kpi-cups-rev" class="text-[11px] text-espresso-700/70 mt-0.5">₹0 consumed</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+            <p class="text-xs text-espresso-700/80 font-medium">Registered Consumers</p>
+            <p id="kpi-members" class="mt-1 text-2xl font-extrabold text-amber-700">0</p>
+            <p id="kpi-float" class="text-[11px] text-espresso-700/60 mt-0.5">₹0 total float</p>
+          </div>
+        </div>
+
+        <!-- Quick Actions + Live Audit Feed -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 bg-white rounded-3xl border border-espresso-200/70 p-5 shadow-sm space-y-3">
+            <h3 class="font-extrabold text-sm text-espresso-950">Quick Controls</h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button data-jump-otab="topup" class="jump-otab-btn p-3.5 rounded-2xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200/80 text-left space-y-1 transition">
+                <i data-lucide="wallet" class="w-4 h-4 text-espresso-700"></i>
+                <p class="text-xs font-bold text-espresso-950">Counter Top-Up</p>
+                <p class="text-[11px] text-espresso-700/75">Cash / UPI credit</p>
+              </button>
+              <button data-jump-otab="consumers" class="jump-otab-btn p-3.5 rounded-2xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200/80 text-left space-y-1 transition">
+                <i data-lucide="users" class="w-4 h-4 text-espresso-700"></i>
+                <p class="text-xs font-bold text-espresso-950">Consumers</p>
+                <p class="text-[11px] text-espresso-700/75">All member wallets</p>
+              </button>
+              <button data-jump-otab="machine" class="jump-otab-btn p-3.5 rounded-2xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200/80 text-left space-y-1 transition">
+                <i data-lucide="indian-rupee" class="w-4 h-4 text-espresso-700"></i>
+                <p class="text-xs font-bold text-espresso-950">Change Price</p>
+                <p id="dash-current-price-sub" class="text-[11px] text-espresso-700/75">Currently ₹15/cup</p>
+              </button>
+              <button id="btn-show-machine-qr" class="p-3.5 rounded-2xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200/80 text-left space-y-1 transition">
+                <i data-lucide="qr-code" class="w-4 h-4 text-espresso-700"></i>
+                <p class="text-xs font-bold text-espresso-950">Machine QR</p>
+                <p class="text-[11px] text-espresso-700/75">Print sticker</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-3xl border border-espresso-200/70 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-sm text-espresso-950">Recent Audit Ledger</h3>
+              <span id="owner-tx-count" class="text-xs text-espresso-700/70">0 records</span>
+            </div>
+            <div id="owner-tx-list" class="divide-y divide-espresso-100 max-h-72 overflow-y-auto"></div>
+          </div>
+        </div>
       </div>
 
-      <!-- KPIs -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
-          <p class="text-xs text-espresso-700/80 font-medium">Counter Cash</p>
-          <p id="kpi-cash" class="mt-1 text-2xl font-extrabold text-emerald-700">₹0</p>
-          <p class="text-[11px] text-espresso-700/60 mt-0.5">Collected at desk</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
-          <p class="text-xs text-espresso-700/80 font-medium">Counter UPI</p>
-          <p id="kpi-upi" class="mt-1 text-2xl font-extrabold text-indigo-700">₹0</p>
-          <p class="text-[11px] text-espresso-700/60 mt-0.5">0% gateway fee</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
-          <p class="text-xs text-espresso-700/80 font-medium">Cups Dispensed</p>
-          <p id="kpi-cups" class="mt-1 text-2xl font-extrabold text-espresso-950">0</p>
-          <p id="kpi-cups-rev" class="text-[11px] text-espresso-700/70 mt-0.5">₹0 consumed</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
-          <p class="text-xs text-espresso-700/80 font-medium">Registered Consumers</p>
-          <p id="kpi-members" class="mt-1 text-2xl font-extrabold text-amber-700">0</p>
-          <p id="kpi-float" class="text-[11px] text-espresso-700/60 mt-0.5">₹0 wallet float</p>
-        </div>
-      </div>
-
-      <!-- Top-Up + Pricing/Relay Controls -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Counter Top-Up Terminal -->
-        <div class="lg:col-span-6 bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="font-extrabold text-base text-espresso-950 flex items-center gap-2">
-              <i data-lucide="plus-circle" class="w-5 h-5 text-espresso-600"></i>
-              Credit Consumer Wallet
-            </h3>
-            <button id="btn-owner-scan-cust" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-espresso-900 flex items-center gap-1">
+      <!-- OWNER TAB 2: COUNTER TOP-UP -->
+      <div id="otab-topup" class="hidden max-w-lg mx-auto">
+        <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-extrabold text-lg text-espresso-950">Counter Top-Up Terminal</h2>
+              <p class="text-xs text-espresso-700/80">Accept Cash or UPI at the library desk and credit instantly.</p>
+            </div>
+            <button id="btn-owner-scan-cust" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-espresso-100 hover:bg-espresso-200 text-espresso-900 flex items-center gap-1.5">
               <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
               Scan QR
             </button>
@@ -383,18 +465,18 @@
             </div>
 
             <div>
-              <label for="owner-amount-input" class="block text-xs font-semibold text-espresso-800 mb-1">Top-Up Amount (₹)</label>
+              <label for="owner-amount-input" class="block text-xs font-semibold text-espresso-800 mb-1">Amount Received (₹)</label>
               <div class="grid grid-cols-4 gap-2 mb-2">
-                <button type="button" data-amt="150" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹150</button>
-                <button type="button" data-amt="300" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹300</button>
-                <button type="button" data-amt="500" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹500</button>
-                <button type="button" data-amt="1000" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹1,000</button>
+                <button type="button" data-amt="150" class="amt-chip py-2 rounded-xl border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹150</button>
+                <button type="button" data-amt="300" class="amt-chip py-2 rounded-xl border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹300</button>
+                <button type="button" data-amt="500" class="amt-chip py-2 rounded-xl border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹500</button>
+                <button type="button" data-amt="1000" class="amt-chip py-2 rounded-xl border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹1,000</button>
               </div>
-              <input id="owner-amount-input" type="number" min="1" max="10000" step="1" value="1000" required class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-base font-bold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+              <input id="owner-amount-input" type="number" min="1" max="10000" step="1" value="1000" required class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-base font-extrabold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
             </div>
 
             <div>
-              <span class="block text-xs font-semibold text-espresso-800 mb-1">Payment Received Via</span>
+              <span class="block text-xs font-semibold text-espresso-800 mb-1">Payment Mode</span>
               <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" id="pay-mode-cash" data-mode="CASH" class="pay-mode-btn py-2.5 rounded-xl border-2 border-espresso-700 bg-espresso-50 text-espresso-950 font-bold text-sm flex items-center justify-center gap-2">
                   <i data-lucide="banknote" class="w-4 h-4"></i> Cash
@@ -405,332 +487,226 @@
               </div>
             </div>
 
-            <button id="btn-owner-topup-submit" type="submit" class="w-full py-3.5 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 active:scale-[0.99] transition">
+            <button id="btn-owner-topup-submit" type="submit" class="w-full py-3.5 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
               Confirm &amp; Credit Wallet
             </button>
           </form>
         </div>
+      </div>
 
-        <!-- Right Column: Price + Relay Control + Audit Ledger -->
-        <div class="lg:col-span-6 space-y-5">
-          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
-                <i data-lucide="sliders" class="w-4 h-4 text-espresso-600"></i>
-                Price &amp; ESP32 Machine Settings
-              </h3>
-              <button id="btn-owner-toggle-machine" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Enabled</button>
+      <!-- OWNER TAB 3: REGISTERED CONSUMERS -->
+      <div id="otab-consumers" class="hidden space-y-4">
+        <div class="bg-white rounded-3xl border border-espresso-200/70 p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-extrabold text-lg text-espresso-950">Registered Consumers</h2>
+              <p id="consumers-count-sub" class="text-xs text-espresso-700/75">0 members registered</p>
             </div>
-
-            <form id="owner-price-form" class="flex items-end gap-2.5">
-              <div class="flex-1">
-                <label for="owner-price-input" class="block text-xs font-semibold text-espresso-800 mb-1">Price per Cup (₹)</label>
-                <input id="owner-price-input" type="number" min="1" max="500" step="1" value="15" required class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-sm font-extrabold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div class="relative flex-1 sm:w-56">
+                <i data-lucide="search" class="w-4 h-4 text-espresso-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="owner-consumer-search" type="text" placeholder="Search name, ID, email..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-espresso-200 text-xs focus:outline-none focus:ring-2 focus:ring-espresso-600" />
               </div>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-bold transition h-[38px]">
-                Save Settings
-              </button>
-            </form>
+              <select id="owner-consumer-filter" class="px-2.5 py-2 rounded-xl border border-espresso-200 text-xs font-semibold text-espresso-900 bg-white">
+                <option value="ALL">All</option>
+                <option value="LOW">Low Balance</option>
+                <option value="ACTIVE">Has Balance</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-espresso-200 text-[11px] uppercase tracking-wider text-espresso-700/80">
+                  <th class="py-2.5 pr-3 font-bold">Consumer</th>
+                  <th class="py-2.5 px-3 font-bold">Member ID</th>
+                  <th class="py-2.5 px-3 font-bold">Contact</th>
+                  <th class="py-2.5 px-3 font-bold">Wallet</th>
+                  <th class="py-2.5 px-3 font-bold">Cups Bought</th>
+                  <th class="py-2.5 pl-3 font-bold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="owner-consumers-tbody" class="divide-y divide-espresso-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 4: MACHINE & PRICE -->
+      <div id="otab-machine" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-extrabold text-lg text-espresso-950">Pricing &amp; Dispenser Control</h2>
+              <p class="text-xs text-espresso-700/75">Changes sync live to every consumer and the ESP32.</p>
+            </div>
+            <button id="btn-owner-toggle-machine" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">Enabled</button>
+          </div>
+
+          <form id="owner-price-form" class="space-y-4">
+            <div>
+              <label for="owner-price-input" class="block text-xs font-semibold text-espresso-800 mb-1">Price per Cup (₹)</label>
+              <input id="owner-price-input" type="number" min="1" max="500" step="1" value="15" required class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-base font-extrabold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            </div>
 
             <div>
               <div class="flex items-center justify-between text-xs text-espresso-800 mb-1">
-                <span>Pour Duration (Relay ON time)</span>
+                <span class="font-semibold">ESP32 Relay Pour Duration</span>
                 <span id="pour-duration-label" class="font-mono font-bold text-espresso-950">6.0s (6000 ms)</span>
               </div>
               <input id="pour-duration-slider" type="range" min="3000" max="10000" step="250" value="6000" class="w-full accent-espresso-700 cursor-pointer" />
+              <p class="mt-1 text-[11px] text-espresso-700/70">Hard safety cap: 10 seconds max in ESP32 firmware.</p>
             </div>
-          </div>
 
-          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
-                <i data-lucide="receipt" class="w-4 h-4 text-espresso-600"></i>
-                Audit Ledger
-              </h3>
-              <span id="owner-tx-count" class="text-xs text-espresso-700/70">0 records</span>
-            </div>
-            <div id="owner-tx-list" class="divide-y divide-espresso-100 max-h-56 overflow-y-auto"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Registered Consumers Directory -->
-      <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="font-extrabold text-base text-espresso-950 flex items-center gap-2">
-              <i data-lucide="users" class="w-5 h-5 text-espresso-600"></i>
-              Registered Consumers Directory
-            </h3>
-            <p class="text-xs text-espresso-700/75">All registered Gyanda Library members, wallet balances, and cups bought</p>
-          </div>
-          <div class="relative w-full sm:w-64">
-            <i data-lucide="search" class="w-4 h-4 text-espresso-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input id="owner-consumer-search" type="text" placeholder="Search name, ID, email..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-espresso-200 text-xs focus:outline-none focus:ring-2 focus:ring-espresso-600" />
-          </div>
+            <button type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white text-sm font-bold shadow-sm hover:opacity-95 transition">
+              Save Price &amp; Relay Settings
+            </button>
+          </form>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-espresso-200 text-[11px] uppercase tracking-wider text-espresso-700/80">
-                <th class="py-2.5 pr-3 font-bold">Consumer</th>
-                <th class="py-2.5 px-3 font-bold">Member ID</th>
-                <th class="py-2.5 px-3 font-bold">Contact</th>
-                <th class="py-2.5 px-3 font-bold">Wallet</th>
-                <th class="py-2.5 px-3 font-bold">Cups Bought</th>
-                <th class="py-2.5 pl-3 font-bold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="owner-consumers-tbody" class="divide-y divide-espresso-100 text-xs"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== PAGE 4: ESP32 MONITOR PAGE (#/esp32) ==================== -->
-    <section id="page-esp32" class="hidden space-y-5">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-5 bg-espresso-950 text-white rounded-3xl p-6 shadow-lg space-y-5">
+        <div class="lg:col-span-6 bg-espresso-950 text-white rounded-3xl p-6 shadow-lg space-y-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2.5">
               <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
                 <i data-lucide="cpu" class="w-5 h-5 text-espresso-300"></i>
               </div>
               <div>
-                <h2 class="font-extrabold text-base">ESP32-WROOM Relay</h2>
-                <p class="text-[11px] font-mono text-espresso-300">ID: MACHINE-LIB-01 · TLS 1.2+</p>
+                <h3 class="font-extrabold text-base">ESP32 Relay Security</h3>
+                <p class="text-[11px] font-mono text-espresso-300">MACHINE-LIB-01 · GPIO 26 · HMAC-SHA256</p>
               </div>
             </div>
-            <span id="esp-state-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">IDLE</span>
+            <span id="esp-state-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">READY</span>
           </div>
 
-          <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex items-center justify-between">
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-espresso-300 font-semibold">GPIO 26 · Pump Relay</p>
-              <p id="esp-relay-text" class="mt-1 text-lg font-extrabold text-white">RELAY OFF (Closed)</p>
-              <p id="esp-relay-sub" class="text-xs text-espresso-300/80">Waiting for HMAC-signed job...</p>
-            </div>
-            <div id="esp-relay-led" class="w-12 h-12 rounded-2xl bg-espresso-900 border border-espresso-700 flex items-center justify-center transition-all">
-              <i data-lucide="power" class="w-6 h-6 text-espresso-500"></i>
-            </div>
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-4 text-xs space-y-1.5 text-espresso-200">
+            <p>• <strong>TLS 1.2+ Pinning:</strong> ESP32 verifies Root CA on every poll.</p>
+            <p>• <strong>HMAC-SHA256 Signed Jobs:</strong> Relay ignores unsigned or expired (&gt;30s) commands.</p>
+            <p>• <strong>Last Heartbeat:</strong> <span id="esp-heartbeat-label" class="font-mono text-white">Active</span></p>
           </div>
 
-          <div class="space-y-2.5">
-            <button id="btn-esp-toggle-online" class="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition flex items-center justify-center gap-2">
-              <i data-lucide="wifi-off" class="w-4 h-4"></i>
-              <span id="btn-esp-online-label">Toggle Machine Enabled / Disabled</span>
-            </button>
-            <button id="btn-simulate-hack" class="w-full py-2.5 px-4 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-xs font-bold text-red-200 transition flex items-center justify-center gap-2">
-              <i data-lucide="shield-alert" class="w-4 h-4"></i>
-              <span>Test Forged HMAC Attack Block</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7 bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-extrabold text-sm text-espresso-950 flex items-center gap-2">
-              <i data-lucide="terminal" class="w-4 h-4 text-espresso-600"></i>
-              Live HMAC-SHA256 &amp; Telemetry Log
-            </h3>
-            <button id="btn-clear-esp-log" class="text-xs font-semibold text-espresso-700 hover:text-espresso-950">Clear</button>
-          </div>
-          <div id="esp-crypto-log" class="flex-1 bg-slate-950 text-slate-100 font-mono text-xs rounded-2xl p-4 space-y-2.5 overflow-y-auto max-h-96 min-h-[280px]"></div>
+          <button id="btn-machine-open-qr" class="w-full py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition flex items-center justify-center gap-2">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            Open Printable Machine QR Sticker
+          </button>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- ==================== MODALS ==================== -->
+  <!-- Mobile Bottom Tab Bar (Customer) -->
+  <nav id="mobile-cust-tabs" class="hidden md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-espresso-200 safe-bottom" aria-label="Consumer Mobile Navigation">
+    <div class="grid grid-cols-4 h-16">
+      <button data-ctab="dashboard" class="ctab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Home</span>
+      </button>
+      <button data-ctab="pour" class="ctab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="qr-code" class="w-5 h-5"></i><span>Pour</span>
+      </button>
+      <button data-ctab="topup" class="ctab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="wallet" class="w-5 h-5"></i><span>Top-Up</span>
+      </button>
+      <button data-ctab="history" class="ctab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="history" class="w-5 h-5"></i><span>History</span>
+      </button>
+    </div>
+  </nav>
 
-  <!-- 1. Scan & Slide-to-Pour Modal -->
-  <div id="modal-scan" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 relative">
+  <!-- Mobile Bottom Tab Bar (Owner) -->
+  <nav id="mobile-owner-tabs" class="hidden md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-espresso-200 safe-bottom" aria-label="Owner Mobile Navigation">
+    <div class="grid grid-cols-4 h-16">
+      <button data-otab="dashboard" class="otab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Dashboard</span>
+      </button>
+      <button data-otab="topup" class="otab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="plus-circle" class="w-5 h-5"></i><span>Top-Up</span>
+      </button>
+      <button data-otab="consumers" class="otab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="users" class="w-5 h-5"></i><span>Consumers</span>
+      </button>
+      <button data-otab="machine" class="otab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
+        <i data-lucide="sliders" class="w-5 h-5"></i><span>Machine</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Owner QR Scanner Modal (for scanning student QR at counter) -->
+  <div id="modal-owner-scan" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-lg text-espresso-950" id="scan-modal-title">Scan Machine QR</h3>
-        <button id="btn-close-scan" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <h3 class="font-extrabold text-base text-espresso-950">Scan Consumer QR</h3>
+        <button id="btn-close-owner-scan" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-
-      <div id="scan-step-camera" class="space-y-4">
-        <div class="relative rounded-2xl overflow-hidden bg-espresso-950 aspect-video flex items-center justify-center">
-          <video id="qr-video" class="hidden w-full h-full object-cover" playsinline muted></video>
-          <div id="qr-camera-fallback" class="text-center p-5 text-espresso-200 space-y-2">
-            <i data-lucide="camera" class="w-10 h-10 mx-auto text-espresso-400"></i>
-            <p class="text-xs font-medium">Point camera at the coffee machine QR sticker—or tap below to select <strong class="font-mono text-white">MACHINE-LIB-01</strong>.</p>
-          </div>
-          <div class="absolute inset-6 border-2 border-dashed border-espresso-300/70 rounded-xl pointer-events-none"></div>
-        </div>
-        <button id="btn-simulate-machine-scan" class="w-full py-3.5 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-2">
-          <i data-lucide="zap" class="w-4 h-4"></i>
-          Use MACHINE-LIB-01
-        </button>
-      </div>
-
-      <div id="scan-step-confirm" class="hidden space-y-4">
-        <div class="rounded-2xl bg-espresso-50 border border-espresso-200 p-4 flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-espresso-900 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="coffee" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <p class="font-extrabold text-sm text-espresso-950">Gyanda Coffee Dispenser #1</p>
-            <p class="text-xs text-espresso-700">Place your cup under the nozzle first · <strong id="confirm-price-text">₹15</strong> will be deducted</p>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <div class="relative">
-            <input id="slide-to-pour-input" type="range" min="0" max="100" value="0" class="pour-slider" />
-            <span id="slide-to-pour-label" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tracking-wide uppercase pl-8">
-              Slide right to pour ₹15 →
-            </span>
-          </div>
-          <p class="text-[11px] text-center text-espresso-700/75">Slide all the way to the right to prevent accidental pours.</p>
-        </div>
+      <div class="relative rounded-2xl overflow-hidden bg-espresso-950 aspect-video flex items-center justify-center">
+        <video id="owner-qr-video" class="hidden w-full h-full object-cover" playsinline muted></video>
+        <p id="owner-qr-fallback" class="text-xs text-espresso-200 px-6 text-center">Allow camera access to scan the student's Top-Up QR code, or select them from the dropdown.</p>
       </div>
     </div>
   </div>
 
-  <!-- 2. Machine QR Sticker Modal -->
+  <!-- Machine QR Sticker Modal -->
   <div id="modal-machine-qr" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-extrabold text-base text-espresso-950">Machine QR Sticker</h3>
-        <button id="btn-close-machine-qr" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <button id="btn-close-machine-qr" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="p-5 rounded-2xl border-2 border-dashed border-espresso-300 bg-espresso-50/50 space-y-3">
         <p id="sticker-price-title" class="font-extrabold text-lg text-espresso-950">Scan for ₹15 Coffee</p>
         <div id="machine-qr-box" class="qr-box w-44 h-44 bg-white p-2 rounded-xl shadow mx-auto"></div>
         <p class="font-mono text-xs font-bold text-espresso-800">MACHINE-LIB-01</p>
-        <p class="text-[11px] text-espresso-700/80">Print and tape this sticker onto your coffee dispenser.</p>
+        <p class="text-[11px] text-espresso-700/80">Gyanda Library &amp; Study Center</p>
       </div>
-    </div>
-  </div>
-
-  <!-- 3. Mode & Supabase Config Modal -->
-  <div id="modal-config" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-extrabold text-base text-espresso-950">Backend Connection</h3>
-        <button id="btn-close-config" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <p class="text-xs text-espresso-700/85">
-        Pre-wired to your live <strong>Gyanda-Coffee</strong> Supabase project. You can also toggle Demo Mode for offline testing.
-      </p>
-      <form id="config-form" class="space-y-3">
-        <div>
-          <label for="cfg-url" class="block text-xs font-semibold text-espresso-800 mb-1">Supabase Project URL</label>
-          <input id="cfg-url" type="url" class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-espresso-600" />
-        </div>
-        <div>
-          <label for="cfg-key" class="block text-xs font-semibold text-espresso-800 mb-1">Supabase Publishable Key</label>
-          <input id="cfg-key" type="text" class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-espresso-600" />
-        </div>
-        <div class="flex gap-2 pt-1">
-          <button type="submit" class="flex-1 py-2.5 rounded-xl wallet-gradient text-white font-bold text-xs">Use Live Supabase</button>
-          <button type="button" id="btn-switch-demo" class="px-3.5 py-2.5 rounded-xl bg-espresso-100 hover:bg-espresso-200 text-espresso-900 font-bold text-xs">Demo Mode</button>
-        </div>
-      </form>
     </div>
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-espresso-950 text-white text-xs font-semibold shadow-xl flex items-center gap-2 max-w-sm">
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-espresso-950 text-white text-xs font-semibold shadow-xl max-w-sm text-center">
     <span id="toast-msg"></span>
   </div>
 
   <script>
     (() => {
       const MACHINE_ID = 'MACHINE-LIB-01';
-      const DEFAULT_SUPABASE_URL = 'https://rbcsiycijvggcybynwqd.supabase.co';
-      const DEFAULT_SUPABASE_KEY = 'sb_publishable_6dgoz6A082r2Lzneg2NOjQ_on_c2ZD8';
-      const DEMO_MACHINE_SECRET = 'brewpass_demo_hmac_256_secret_key_9f8e7d6c5b4a';
-      const STORAGE_KEY = 'gyanda_coffee_v3';
+      const SB_URL = 'https://rbcsiycijvggcybynwqd.supabase.co';
+      const SB_KEY = 'sb_publishable_6dgoz6A082r2Lzneg2NOjQ_on_c2ZD8';
 
-      const defaultDemoState = () => ({
-        useDemo: false,
-        supabaseUrl: DEFAULT_SUPABASE_URL,
-        supabaseKey: DEFAULT_SUPABASE_KEY,
-        session: null,
-        coffeePrice: 15,
-        payMode: 'CASH',
-        machineOnline: true,
-        pourDurationMs: 6000,
-        relayActive: false,
-        consumerSearch: '',
-        owners: [
-          { id: 'OWN-01', name: 'Gyanda Counter Admin', email: 'owner@library.in', pass: 'owner123', role: 'owner' }
-        ],
-        members: [
-          { id: 'LIB-101', name: 'Aarav Sharma', email: 'aarav@library.in', phone: '9876500101', pass: '123456', balance: 150, role: 'customer' },
-          { id: 'LIB-102', name: 'Priya Verma', email: 'priya@library.in', phone: '9876500102', pass: '123456', balance: 45, role: 'customer' },
-          { id: 'LIB-103', name: 'Rohan Das', email: 'rohan@library.in', phone: '9876500103', pass: '123456', balance: 1000, role: 'customer' }
-        ],
-        transactions: [
-          { id: 'TX-1001', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'TOPUP', amount: 180, mode: 'UPI', time: new Date(Date.now() - 86400000).toISOString(), refunded: false },
-          { id: 'TX-1002', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'DISPENSE', amount: -15, mode: 'WALLET', time: new Date(Date.now() - 3600000 * 5).toISOString(), refunded: false }
-        ],
-        espLogs: [
-          { time: new Date().toLocaleTimeString(), level: 'INFO', text: 'Connected to Gyanda-Coffee backend · Waiting for ESP32 heartbeat on MACHINE-LIB-01.' }
-        ]
-      });
-
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return defaultDemoState();
-          const parsed = JSON.parse(raw);
-          return { ...defaultDemoState(), ...parsed, relayActive: false };
-        } catch {
-          return defaultDemoState();
-        }
+      let sb = null;
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        try { sb = window.supabase.createClient(SB_URL, SB_KEY); } catch { sb = null; }
       }
 
-      let state = loadState();
-      let sb = null;
+      const state = {
+        offlinePreview: !sb,
+        session: null,
+        ctab: 'dashboard',
+        otab: 'dashboard',
+        txFilter: 'ALL',
+        consumerSearch: '',
+        consumerFilter: 'ALL',
+        coffeePrice: 15,
+        pourDurationMs: 6000,
+        machineOnline: true,
+        lastHeartbeat: null,
+        payMode: 'CASH',
+        relayActive: false,
+        members: [
+          { id: 'LIB-101', name: 'Aarav Sharma', email: 'aarav@library.in', phone: '9876500101', balance: 150, role: 'customer' },
+          { id: 'LIB-102', name: 'Priya Verma', email: 'priya@library.in', phone: '9876500102', balance: 15, role: 'customer' },
+          { id: 'LIB-103', name: 'Rohan Das', email: 'rohan@library.in', phone: '9876500103', balance: 1000, role: 'customer' }
+        ],
+        transactions: [
+          { id: 'TX1001', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'TOPUP', amount: 180, mode: 'UPI', time: new Date(Date.now() - 86400000).toISOString() },
+          { id: 'TX1002', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'DISPENSE', amount: -15, mode: 'WALLET', time: new Date(Date.now() - 3600000 * 4).toISOString() },
+          { id: 'TX1003', memberId: 'LIB-103', memberName: 'Rohan Das', type: 'TOPUP', amount: 1000, mode: 'CASH', time: new Date(Date.now() - 3600000 * 2).toISOString() }
+        ]
+      };
+
       let activePourTimer = null;
       let cameraStream = null;
       let scanInterval = null;
       let toastTimer = null;
-
-      function initSupabase() {
-        sb = null;
-        if (!state.useDemo && state.supabaseUrl && state.supabaseKey && window.supabase && typeof window.supabase.createClient === 'function') {
-          try {
-            sb = window.supabase.createClient(state.supabaseUrl, state.supabaseKey);
-          } catch {
-            sb = null;
-          }
-        }
-      }
-
-      function isLive() {
-        return Boolean(!state.useDemo && sb);
-      }
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            useDemo: state.useDemo,
-            supabaseUrl: state.supabaseUrl,
-            supabaseKey: state.supabaseKey,
-            session: state.useDemo ? state.session : null,
-            coffeePrice: state.coffeePrice,
-            machineOnline: state.machineOnline,
-            pourDurationMs: state.pourDurationMs,
-            members: state.members,
-            transactions: state.transactions,
-            espLogs: state.espLogs.slice(0, 40)
-          }));
-        } catch { /* ignore */ }
-      }
 
       function showToast(msg) {
         const el = document.getElementById('toast');
@@ -740,121 +716,15 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
       }
 
-      function addEspLog(level, text) {
-        state.espLogs.unshift({ time: new Date().toLocaleTimeString(), level, text });
-        if (state.espLogs.length > 40) state.espLogs.pop();
-        renderEspLogs();
+      function initials(name) {
+        return (name || 'U').split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
       }
 
-      function getCurrentRoute() {
-        const h = (window.location.hash || '').replace(/^#/, '');
-        if (h === '/customer' || h === '/owner' || h === '/esp32' || h === '/auth') return h;
-        if (!state.session) return '/auth';
-        return state.session.role === 'owner' ? '/owner' : '/customer';
-      }
-
-      function navigate(route) {
-        if (window.location.hash !== '#' + route) window.location.hash = '#' + route;
-        renderAll();
-      }
-
-      // ---- Live Supabase Data Loader ----
-      async function syncLiveData() {
-        if (!isLive()) return;
+      function formatTime(iso) {
         try {
-          // 1. Machine settings & price
-          const { data: mData } = await sb.from('machines').select('*').eq('id', MACHINE_ID).maybeSingle();
-          if (mData) {
-            state.coffeePrice = mData.price_inr || 15;
-            state.pourDurationMs = mData.pour_duration_ms || 6000;
-            state.machineOnline = Boolean(mData.is_enabled);
-          }
-
-          // 2. Active user session
-          const { data: sessData } = await sb.auth.getSession();
-          const user = sessData && sessData.session ? sessData.session.user : null;
-          if (!user) {
-            state.session = null;
-            renderAll();
-            return;
-          }
-
-          const { data: myProfile, error: profErr } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
-          if (profErr || !myProfile) {
-            showToast('Profile not ready yet. Try refreshing.');
-            return;
-          }
-
-          state.session = {
-            uid: myProfile.id,
-            id: myProfile.member_code,
-            name: myProfile.full_name,
-            email: myProfile.email,
-            phone: myProfile.phone || '',
-            balance: myProfile.balance_inr,
-            role: myProfile.role
-          };
-
-          if (myProfile.role === 'owner') {
-            const { data: allProfiles } = await sb.from('profiles').select('*').eq('role', 'customer').order('created_at', { ascending: false });
-            state.members = (allProfiles || []).map(p => ({
-              uid: p.id,
-              id: p.member_code,
-              name: p.full_name,
-              email: p.email,
-              phone: p.phone || '',
-              balance: p.balance_inr,
-              role: p.role
-            }));
-            const mapByUid = Object.fromEntries(state.members.map(m => [m.uid, m]));
-            const { data: allTx } = await sb.from('transactions').select('*').order('created_at', { ascending: false }).limit(100);
-            state.transactions = (allTx || []).map(t => ({
-              id: t.id.slice(0, 8).toUpperCase(),
-              memberId: mapByUid[t.user_id] ? mapByUid[t.user_id].id : 'MEMBER',
-              memberName: mapByUid[t.user_id] ? mapByUid[t.user_id].name : 'Consumer',
-              type: t.tx_type,
-              amount: t.amount_inr,
-              mode: t.payment_mode,
-              time: t.created_at,
-              refunded: false
-            }));
-          } else {
-            state.members = [{
-              uid: myProfile.id,
-              id: myProfile.member_code,
-              name: myProfile.full_name,
-              email: myProfile.email,
-              phone: myProfile.phone || '',
-              balance: myProfile.balance_inr,
-              role: myProfile.role
-            }];
-            const { data: myTx } = await sb.from('transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
-            state.transactions = (myTx || []).map(t => ({
-              id: t.id.slice(0, 8).toUpperCase(),
-              memberId: myProfile.member_code,
-              memberName: myProfile.full_name,
-              type: t.tx_type,
-              amount: t.amount_inr,
-              mode: t.payment_mode,
-              time: t.created_at,
-              refunded: false
-            }));
-          }
-          renderAll();
-        } catch (err) {
-          addEspLog('ERR', 'Supabase unreachable in this environment — switch to Demo Mode in Settings if offline.');
-        }
-      }
-
-      // ---- Web Crypto HMAC-SHA256 (for Demo & Attack Test) ----
-      async function computeHmacSha256(secret, message) {
-        if (window.crypto && window.crypto.subtle) {
-          const enc = new TextEncoder();
-          const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-          const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-          return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
-        }
-        return 'demo_hmac_fallback_0000000000000000';
+          const d = new Date(iso);
+          return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        } catch { return ''; }
       }
 
       function renderQr(containerId, text) {
@@ -871,10 +741,7 @@
         } catch { /* fallback */ }
         const n = 21;
         let hash = 2166136261;
-        for (let i = 0; i < text.length; i++) {
-          hash ^= text.charCodeAt(i);
-          hash = Math.imul(hash, 16777619);
-        }
+        for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
         const cells = [];
         const isFinder = (r, c) => ((r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7));
         const finderFill = (r, c) => {
@@ -887,293 +754,95 @@
             let on = false;
             if (isFinder(r, c)) on = finderFill(r, c);
             else if ((r === 7 && c < 8) || (c === 7 && r < 8) || (r === 7 && c >= n - 8) || (c === n - 8 && r < 8) || (r === n - 8 && c < 8) || (c === 7 && r >= n - 8)) on = false;
-            else {
-              hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619);
-              on = ((hash >>> 0) % 100) < 48;
-            }
+            else { hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619); on = ((hash >>> 0) % 100) < 48; }
             if (on) cells.push(`<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#26120b"/>`);
           }
         }
         el.innerHTML = `<svg viewBox="0 0 ${n + 2} ${n + 2}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${n + 2}" height="${n + 2}" fill="#ffffff"/>${cells.join('')}</svg>`;
       }
 
-      function initials(name) {
-        return (name || 'U').split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
-      }
-
-      function formatTime(iso) {
+      // ---- Live Supabase Sync ----
+      async function syncLiveData() {
+        if (!sb) return;
         try {
-          const d = new Date(iso);
-          return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        } catch { return ''; }
-      }
-
-      function getSignedInMember() {
-        if (!state.session || state.session.role !== 'customer') return null;
-        return state.members.find(m => m.id === state.session.id) || state.session;
-      }
-
-      // ---- Rendering ----
-      function renderAll() {
-        let route = getCurrentRoute();
-        if (!state.session && route !== '/auth') { route = '/auth'; window.location.hash = '#/auth'; }
-        else if (state.session && state.session.role === 'customer' && route !== '/customer') { route = '/customer'; window.location.hash = '#/customer'; }
-        else if (state.session && state.session.role === 'owner' && route !== '/owner' && route !== '/esp32') { route = '/owner'; window.location.hash = '#/owner'; }
-
-        document.getElementById('header-price-badge').textContent = `₹${state.coffeePrice} / cup`;
-        document.getElementById('page-auth').classList.toggle('hidden', route !== '/auth');
-        document.getElementById('page-customer').classList.toggle('hidden', route !== '/customer');
-        document.getElementById('page-owner').classList.toggle('hidden', route !== '/owner');
-        document.getElementById('page-esp32').classList.toggle('hidden', route !== '/esp32');
-
-        const isOwner = state.session && state.session.role === 'owner';
-        document.getElementById('owner-nav-pills').classList.toggle('hidden', !isOwner);
-        document.getElementById('btn-sign-out').classList.toggle('hidden', !state.session);
-        document.getElementById('btn-sign-out').classList.toggle('flex', Boolean(state.session));
-        document.getElementById('btn-refresh-live').classList.toggle('hidden', !(state.session && isLive()));
-        document.getElementById('btn-refresh-live').classList.toggle('flex', Boolean(state.session && isLive()));
-
-        const live = isLive();
-        document.getElementById('mode-label').textContent = live ? 'Supabase Live' : 'Demo Mode';
-        document.getElementById('mode-dot').className = 'w-2 h-2 rounded-full ' + (live ? 'bg-emerald-500' : 'bg-amber-500');
-        document.getElementById('demo-quick-login').classList.toggle('hidden', live);
-
-        if (isOwner) {
-          document.getElementById('nav-owner').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ' + (route === '/owner' ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-800 hover:text-espresso-950');
-          document.getElementById('nav-esp32').className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ' + (route === '/esp32' ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-800 hover:text-espresso-950');
-          document.getElementById('nav-esp-dot').className = 'w-2 h-2 rounded-full ' + (state.relayActive ? 'bg-amber-500 animate-ping' : state.machineOnline ? 'bg-emerald-500' : 'bg-red-500');
-        }
-
-        if (route === '/customer') renderCustomer();
-        if (route === '/owner') renderOwner();
-        if (route === '/esp32') renderEsp32();
-        if (window.lucide) window.lucide.createIcons();
-      }
-
-      function renderCustomer() {
-        const member = getSignedInMember();
-        if (!member) return;
-        const price = state.coffeePrice;
-
-        document.getElementById('cust-avatar').textContent = initials(member.name);
-        document.getElementById('cust-name-display').textContent = member.name;
-        document.getElementById('cust-id-badge').textContent = member.id;
-        document.getElementById('cust-contact-display').textContent = `${member.email}${member.phone ? ' · ' + member.phone : ''}`;
-        document.getElementById('cust-balance').textContent = '₹' + Number(member.balance || 0).toLocaleString('en-IN');
-
-        const cups = Math.floor((member.balance || 0) / price);
-        document.getElementById('cust-cups-left').textContent = `${cups} ${cups === 1 ? 'cup' : 'cups'} left`;
-        document.getElementById('cust-low-balance').classList.toggle('hidden', (member.balance || 0) >= price * 2);
-        document.getElementById('btn-scan-label').textContent = `Scan to Pour (₹${price})`;
-
-        const pill = document.getElementById('cust-machine-pill');
-        const scanBtn = document.getElementById('btn-scan-machine');
-        if (state.machineOnline) {
-          pill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold';
-          pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Machine Ready</span>';
-          scanBtn.disabled = state.relayActive;
-          scanBtn.classList.toggle('opacity-50', state.relayActive);
-        } else {
-          pill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-400/30 text-red-200 text-xs font-semibold';
-          pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400"></span><span>Machine Offline</span>';
-          scanBtn.disabled = true;
-          scanBtn.classList.add('opacity-50');
-        }
-
-        document.getElementById('cust-qr-code-text').textContent = member.id;
-        renderQr('cust-qr-container', `BREWPASS_USER:${member.id}`);
-
-        const packs = [price * 10, price * 30, 1000];
-        document.getElementById('topup-packs-grid').innerHTML = packs.map(amt => {
-          const c = Math.floor(amt / price);
-          const rem = amt % price;
-          return `<div class="bg-white rounded-xl p-2 border border-espresso-200/60"><p class="font-extrabold text-sm text-espresso-950">₹${amt.toLocaleString('en-IN')}</p><p class="text-[11px] text-espresso-700">${c} cups${rem ? ` + ₹${rem}` : ''}</p></div>`;
-        }).join('');
-
-        const myTx = state.transactions.filter(t => t.memberId === member.id);
-        document.getElementById('cust-tx-count').textContent = `${myTx.length} ${myTx.length === 1 ? 'entry' : 'entries'}`;
-        const list = document.getElementById('cust-tx-list');
-        list.innerHTML = !myTx.length
-          ? '<p class="py-6 text-center text-xs text-espresso-700/60">No transactions yet. Top up at the library counter to get started.</p>'
-          : myTx.map(t => {
-              const isCredit = t.amount > 0;
-              const label = t.type === 'TOPUP' ? `Counter Top-Up (${t.mode})` : t.type === 'REFUND' ? 'Counter Refund' : 'Coffee Dispensed';
-              return `<div class="py-3 flex items-center justify-between gap-3"><div><p class="text-sm font-semibold text-espresso-950">${label}</p><p class="text-[11px] text-espresso-700/70">${formatTime(t.time)} · <span class="font-mono">${t.id}</span></p></div><span class="text-sm font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}</span></div>`;
-            }).join('');
-      }
-
-      function renderOwner() {
-        const cashTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'CASH').reduce((s, t) => s + t.amount, 0);
-        const upiTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'UPI').reduce((s, t) => s + t.amount, 0);
-        const dispenses = state.transactions.filter(t => t.type === 'DISPENSE' && !t.refunded);
-        const consumedRev = dispenses.reduce((s, t) => s + Math.abs(t.amount), 0);
-        const floatTotal = state.members.reduce((s, m) => s + (m.balance || 0), 0);
-
-        document.getElementById('kpi-cash').textContent = '₹' + cashTotal.toLocaleString('en-IN');
-        document.getElementById('kpi-upi').textContent = '₹' + upiTotal.toLocaleString('en-IN');
-        document.getElementById('kpi-cups').textContent = String(dispenses.length);
-        document.getElementById('kpi-cups-rev').textContent = `₹${consumedRev.toLocaleString('en-IN')} consumed`;
-        document.getElementById('kpi-members').textContent = String(state.members.length);
-        document.getElementById('kpi-float').textContent = `₹${floatTotal.toLocaleString('en-IN')} wallet float`;
-
-        const sel = document.getElementById('owner-member-select');
-        const prevVal = sel.value || (state.members[0] && state.members[0].id) || '';
-        sel.innerHTML = state.members.length
-          ? state.members.map(m => `<option value="${m.id}" ${m.id === prevVal ? 'selected' : ''}>${m.name} (${m.id}) — Bal: ₹${m.balance}</option>`).join('')
-          : '<option value="">No registered consumers yet</option>';
-
-        document.getElementById('owner-price-input').value = String(state.coffeePrice);
-        document.getElementById('pour-duration-slider').value = String(state.pourDurationMs);
-        document.getElementById('pour-duration-label').textContent = `${(state.pourDurationMs / 1000).toFixed(2)}s (${state.pourDurationMs} ms)`;
-
-        const toggleBtn = document.getElementById('btn-owner-toggle-machine');
-        toggleBtn.textContent = state.machineOnline ? 'Enabled' : 'Disabled';
-        toggleBtn.className = 'text-xs font-bold px-2.5 py-1 rounded-full ' + (state.machineOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
-
-        document.getElementById('owner-tx-count').textContent = `${state.transactions.length} records`;
-        document.getElementById('owner-tx-list').innerHTML = state.transactions.length
-          ? state.transactions.map(t => {
-              const isCredit = t.amount > 0;
-              return `<div class="py-2.5 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-espresso-950 truncate">${t.memberName} <span class="font-mono font-normal text-espresso-700">(${t.memberId})</span></p><p class="text-[11px] text-espresso-700/75">${t.type === 'TOPUP' ? `Top-Up · ${t.mode}` : t.type === 'REFUND' ? `Refunded ₹${Math.abs(t.amount)}` : 'Coffee Dispensed'} · ${formatTime(t.time)}</p></div><span class="text-xs font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}</span></div>`;
-            }).join('')
-          : '<p class="py-4 text-center text-xs text-espresso-700/60">No transactions recorded yet.</p>';
-
-        const q = (state.consumerSearch || '').toLowerCase();
-        const filtered = state.members.filter(m =>
-          m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) ||
-          (m.email || '').toLowerCase().includes(q) || (m.phone || '').toLowerCase().includes(q)
-        );
-        const tbody = document.getElementById('owner-consumers-tbody');
-        tbody.innerHTML = !filtered.length
-          ? '<tr><td colspan="6" class="py-6 text-center text-espresso-700/60">No registered consumers found.</td></tr>'
-          : filtered.map(m => {
-              const bought = state.transactions.filter(t => t.memberId === m.id && t.type === 'DISPENSE' && !t.refunded).length;
-              const left = Math.floor((m.balance || 0) / state.coffeePrice);
-              return `<tr class="hover:bg-espresso-50/50 transition"><td class="py-3 pr-3 font-bold text-espresso-950">${m.name}</td><td class="py-3 px-3 font-mono text-espresso-800">${m.id}</td><td class="py-3 px-3 text-espresso-700">${m.email}${m.phone ? `<br/><span class="text-[11px] text-espresso-700/70">${m.phone}</span>` : ''}</td><td class="py-3 px-3"><span class="font-extrabold text-espresso-950">₹${Number(m.balance || 0).toLocaleString('en-IN')}</span><span class="text-[11px] text-espresso-700/75 block">${left} cups left</span></td><td class="py-3 px-3 font-semibold text-espresso-900">${bought} cups</td><td class="py-3 pl-3 text-right"><button data-topup-member="${m.id}" class="btn-quick-topup px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-espresso-900 font-bold text-[11px] transition">+ Top Up</button></td></tr>`;
-            }).join('');
-      }
-
-      function renderEsp32() {
-        const badge = document.getElementById('esp-state-badge');
-        const relayText = document.getElementById('esp-relay-text');
-        const relaySub = document.getElementById('esp-relay-sub');
-        const led = document.getElementById('esp-relay-led');
-        if (!state.machineOnline) {
-          badge.textContent = 'DISABLED';
-          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-400/30';
-          relayText.textContent = 'RELAY LOCKED (Disabled)';
-          relaySub.textContent = 'Customer scans blocked by owner.';
-          led.className = 'w-12 h-12 rounded-2xl bg-red-950 border border-red-700 flex items-center justify-center';
-        } else if (state.relayActive) {
-          badge.textContent = 'POURING';
-          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30';
-          relayText.textContent = 'RELAY ON (Pump Active)';
-          relaySub.textContent = `Energizing GPIO 26 for ${(state.pourDurationMs / 1000).toFixed(1)}s...`;
-          led.className = 'w-12 h-12 rounded-2xl bg-emerald-500 border border-emerald-300 flex items-center justify-center shadow-lg shadow-emerald-500/40';
-        } else {
-          badge.textContent = 'READY';
-          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
-          relayText.textContent = 'RELAY OFF (Closed)';
-          relaySub.textContent = 'Listening for HMAC-SHA256 signed jobs...';
-          led.className = 'w-12 h-12 rounded-2xl bg-espresso-900 border border-espresso-700 flex items-center justify-center';
-        }
-        renderEspLogs();
-      }
-
-      function renderEspLogs() {
-        const box = document.getElementById('esp-crypto-log');
-        if (!box) return;
-        box.innerHTML = state.espLogs.map(l => {
-          const color = l.level === 'ERR' ? 'text-red-400' : l.level === 'OK' ? 'text-emerald-400' : 'text-amber-300';
-          return `<div><span class="text-slate-500">[${l.time}]</span> <span class="${color} font-bold">[${l.level}]</span> <span class="text-slate-200 break-all">${l.text}</span></div>`;
-        }).join('');
-      }
-
-      // ---- Actions ----
-      async function executeDispense() {
-        const member = getSignedInMember();
-        if (!member) return;
-
-        if (isLive()) {
-          try {
-            const { data, error } = await sb.rpc('request_dispense', { p_machine_id: MACHINE_ID });
-            if (error) {
-              showToast(error.message || 'Dispense failed.');
-              return;
-            }
-            const durationMs = data.duration_ms || state.pourDurationMs;
-            startPourBanner(data.job_id.slice(0, 8).toUpperCase(), data.price_inr, data.new_balance, durationMs);
-            await syncLiveData();
-          } catch (err) {
-            showToast('Network error contacting Supabase.');
+          const { data: mData } = await sb.from('machines').select('*').eq('id', MACHINE_ID).maybeSingle();
+          if (mData) {
+            state.coffeePrice = mData.price_inr || 15;
+            state.pourDurationMs = mData.pour_duration_ms || 6000;
+            state.machineOnline = Boolean(mData.is_enabled);
+            state.lastHeartbeat = mData.last_heartbeat || null;
           }
-          return;
-        }
 
-        // Demo Mode flow
-        const price = state.coffeePrice;
-        if (!state.machineOnline) { showToast('Machine is offline.'); return; }
-        if (member.balance < price) { showToast(`Need at least ₹${price}.`); return; }
-        const jobId = 'JOB-' + Math.floor(100000 + Math.random() * 900000);
-        const expiresAt = Math.floor(Date.now() / 1000) + 30;
-        const durationMs = Math.min(state.pourDurationMs, 10000);
-        const payload = `${jobId}|${MACHINE_ID}|${durationMs}|${expiresAt}`;
-        const sig = await computeHmacSha256(DEMO_MACHINE_SECRET, payload);
-
-        member.balance -= price;
-        state.transactions.unshift({ id: jobId, memberId: member.id, memberName: member.name, type: 'DISPENSE', amount: -price, mode: 'WALLET', time: new Date().toISOString(), refunded: false });
-        saveState();
-        addEspLog('OK', `HMAC-SHA256 VALID (${sig.slice(0, 16)}...) · Claimed ${jobId} → GPIO 26 HIGH for ${durationMs}ms`);
-        startPourBanner(jobId, price, member.balance, durationMs);
-      }
-
-      function startPourBanner(jobId, price, newBalance, durationMs) {
-        state.relayActive = true;
-        renderAll();
-        const banner = document.getElementById('cust-dispense-status');
-        const bar = document.getElementById('dispense-progress-bar');
-        const cd = document.getElementById('dispense-countdown');
-        const title = document.getElementById('dispense-status-title');
-        const sub = document.getElementById('dispense-status-sub');
-        banner.classList.remove('hidden');
-        title.textContent = 'HMAC Signed · Pouring Coffee...';
-        sub.textContent = `Job ${jobId} sent to ${MACHINE_ID}. Keep your cup steady.`;
-
-        const start = Date.now();
-        clearInterval(activePourTimer);
-        activePourTimer = setInterval(() => {
-          const elapsed = Date.now() - start;
-          bar.style.width = Math.min(100, (elapsed / durationMs) * 100) + '%';
-          cd.textContent = Math.max(0, (durationMs - elapsed) / 1000).toFixed(1) + 's';
-          if (elapsed >= durationMs) {
-            clearInterval(activePourTimer);
-            state.relayActive = false;
-            title.textContent = 'Coffee Ready! Enjoy your cup.';
-            sub.textContent = `₹${price} deducted · Remaining balance ₹${newBalance}.`;
-            addEspLog('OK', `${jobId} COMPLETED · GPIO 26 LOW.`);
+          const { data: sessData } = await sb.auth.getSession();
+          const user = sessData && sessData.session ? sessData.session.user : null;
+          if (!user) {
+            state.session = null;
             renderAll();
-            setTimeout(() => banner.classList.add('hidden'), 4500);
+            return;
           }
-        }, 80);
+
+          const { data: prof, error: profErr } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+          if (profErr || !prof) {
+            showToast(profErr ? profErr.message : 'Profile not found.');
+            return;
+          }
+
+          state.session = {
+            uid: prof.id,
+            id: prof.member_code,
+            name: prof.full_name,
+            email: prof.email,
+            phone: prof.phone || '',
+            balance: prof.balance_inr,
+            role: prof.role
+          };
+
+          if (prof.role === 'owner') {
+            const { data: allProfiles } = await sb.from('profiles').select('*').eq('role', 'customer').order('created_at', { ascending: false });
+            state.members = (allProfiles || []).map(p => ({
+              uid: p.id, id: p.member_code, name: p.full_name, email: p.email, phone: p.phone || '', balance: p.balance_inr, role: p.role
+            }));
+            const byUid = Object.fromEntries(state.members.map(m => [m.uid, m]));
+            const { data: allTx } = await sb.from('transactions').select('*').order('created_at', { ascending: false }).limit(120);
+            state.transactions = (allTx || []).map(t => ({
+              id: t.id.slice(0, 8).toUpperCase(),
+              memberId: byUid[t.user_id] ? byUid[t.user_id].id : 'MEMBER',
+              memberName: byUid[t.user_id] ? byUid[t.user_id].name : 'Consumer',
+              type: t.tx_type, amount: t.amount_inr, mode: t.payment_mode, time: t.created_at
+            }));
+          } else {
+            state.members = [state.session];
+            const { data: myTx } = await sb.from('transactions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(60);
+            state.transactions = (myTx || []).map(t => ({
+              id: t.id.slice(0, 8).toUpperCase(),
+              memberId: prof.member_code, memberName: prof.full_name,
+              type: t.tx_type, amount: t.amount_inr, mode: t.payment_mode, time: t.created_at
+            }));
+          }
+          renderAll();
+        } catch {
+          // Offline preview fallback
+        }
       }
 
-      // ---- Camera Helpers ----
       function stopCamera() {
         clearInterval(scanInterval);
         scanInterval = null;
-        if (cameraStream) {
-          cameraStream.getTracks().forEach(t => t.stop());
-          cameraStream = null;
-        }
+        if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
         document.getElementById('qr-video').classList.add('hidden');
         document.getElementById('qr-camera-fallback').classList.remove('hidden');
+        document.getElementById('owner-qr-video').classList.add('hidden');
+        document.getElementById('owner-qr-fallback').classList.remove('hidden');
       }
 
-      async function startCamera(onDetected) {
+      async function startScanner(videoId, fallbackId, onDetected) {
         stopCamera();
-        const video = document.getElementById('qr-video');
-        const fallback = document.getElementById('qr-camera-fallback');
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        const video = document.getElementById(videoId);
+        const fallback = document.getElementById(fallbackId);
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Camera unavailable in this browser.');
+          return;
+        }
         try {
           cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
           video.srcObject = cameraStream;
@@ -1185,27 +854,222 @@
             scanInterval = setInterval(async () => {
               try {
                 const codes = await detector.detect(video);
-                if (codes.length && codes[0].rawValue) {
-                  stopCamera();
-                  onDetected(codes[0].rawValue);
-                }
+                if (codes.length && codes[0].rawValue) { stopCamera(); onDetected(codes[0].rawValue); }
               } catch { /* ignore */ }
             }, 400);
           }
-        } catch { /* fallback button stays visible */ }
+        } catch {
+          showToast('Camera permission denied.');
+        }
       }
 
-      function proceedToPourConfirm() {
-        stopCamera();
-        document.getElementById('scan-modal-title').textContent = 'Confirm Coffee Pour';
-        document.getElementById('confirm-price-text').textContent = `₹${state.coffeePrice}`;
-        document.getElementById('slide-to-pour-label').textContent = `Slide right to pour ₹${state.coffeePrice} →`;
-        document.getElementById('scan-step-camera').classList.add('hidden');
-        document.getElementById('scan-step-confirm').classList.remove('hidden');
-        document.getElementById('slide-to-pour-input').value = '0';
+      // ---- Rendering ----
+      function renderAll() {
+        document.getElementById('header-price-badge').textContent = `₹${state.coffeePrice} / cup`;
+        document.getElementById('offline-preview-btns').classList.toggle('hidden', !state.offlinePreview);
+
+        const role = state.session ? state.session.role : null;
+        document.getElementById('page-auth').classList.toggle('hidden', Boolean(role));
+        document.getElementById('page-customer').classList.toggle('hidden', role !== 'customer');
+        document.getElementById('page-owner').classList.toggle('hidden', role !== 'owner');
+
+        const authActions = document.getElementById('header-auth-actions');
+        authActions.classList.toggle('hidden', !role);
+        authActions.classList.toggle('flex', Boolean(role));
+
+        // Desktop & Mobile tab bar visibility
+        const dCust = document.getElementById('desktop-cust-tabs');
+        const dOwn = document.getElementById('desktop-owner-tabs');
+        const mCust = document.getElementById('mobile-cust-tabs');
+        const mOwn = document.getElementById('mobile-owner-tabs');
+
+        dCust.className = role === 'customer' ? 'hidden md:flex items-center bg-espresso-100/80 p-1 rounded-xl gap-1' : 'hidden';
+        dOwn.className = role === 'owner' ? 'hidden md:flex items-center bg-espresso-100/80 p-1 rounded-xl gap-1' : 'hidden';
+        mCust.classList.toggle('hidden', role !== 'customer');
+        mOwn.classList.toggle('hidden', role !== 'owner');
+
+        if (role === 'customer') renderCustomer();
+        if (role === 'owner') renderOwner();
+        if (window.lucide) window.lucide.createIcons();
       }
 
-      // ---- Auth Event Listeners ----
+      function renderCustomer() {
+        const m = state.members.find(x => x.id === state.session.id) || state.session;
+        const price = state.coffeePrice;
+        const myTx = state.transactions.filter(t => t.memberId === m.id);
+
+        // Active tab state
+        ['dashboard', 'pour', 'topup', 'history'].forEach(t => {
+          document.getElementById('ctab-' + t).classList.toggle('hidden', state.ctab !== t);
+        });
+        document.querySelectorAll('.ctab-btn').forEach(b => {
+          const active = b.dataset.ctab === state.ctab;
+          b.className = 'ctab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ' + (active ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-700 hover:text-espresso-950');
+        });
+        document.querySelectorAll('.ctab-mob').forEach(b => {
+          const active = b.dataset.ctab === state.ctab;
+          b.className = 'ctab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ' + (active ? 'text-espresso-900' : 'text-espresso-700/55');
+        });
+
+        // Dashboard
+        document.getElementById('cust-avatar').textContent = initials(m.name);
+        document.getElementById('cust-greeting').textContent = `Hi, ${(m.name || 'Member').split(' ')[0]}`;
+        document.getElementById('cust-id-badge').textContent = m.id;
+        document.getElementById('cust-email-label').textContent = m.email;
+        document.getElementById('cust-balance').textContent = '₹' + Number(m.balance || 0).toLocaleString('en-IN');
+
+        const cupsLeft = Math.floor((m.balance || 0) / price);
+        document.getElementById('cust-cups-left').textContent = `${cupsLeft} ${cupsLeft === 1 ? 'cup' : 'cups'} left`;
+        document.getElementById('cust-low-balance').classList.toggle('hidden', (m.balance || 0) >= price * 2);
+        document.getElementById('btn-dash-pour-label').textContent = `Pour (₹${price})`;
+
+        const cupsBought = myTx.filter(t => t.type === 'DISPENSE').length;
+        const totalTopups = myTx.filter(t => t.type === 'TOPUP').reduce((s, t) => s + t.amount, 0);
+        document.getElementById('cust-stat-price').textContent = `₹${price}`;
+        document.getElementById('cust-stat-cups').textContent = String(cupsBought);
+        document.getElementById('cust-stat-topups').textContent = '₹' + totalTopups.toLocaleString('en-IN');
+
+        const pill = document.getElementById('cust-machine-pill');
+        pill.className = state.machineOnline
+          ? 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0'
+          : 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold shrink-0';
+        pill.innerHTML = state.machineOnline
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Machine Ready</span>'
+          : '<span class="w-2 h-2 rounded-full bg-red-500"></span><span>Machine Offline</span>';
+
+        const txHtml = (items) => !items.length
+          ? '<p class="py-5 text-center text-xs text-espresso-700/60">No transactions yet.</p>'
+          : items.map(t => {
+              const isCredit = t.amount > 0;
+              const label = t.type === 'TOPUP' ? `Counter Top-Up (${t.mode})` : t.type === 'REFUND' ? 'Refund' : 'Coffee Dispensed';
+              return `<div class="py-3 flex items-center justify-between gap-3"><div><p class="text-sm font-semibold text-espresso-950">${label}</p><p class="text-[11px] text-espresso-700/70">${formatTime(t.time)}</p></div><span class="text-sm font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}</span></div>`;
+            }).join('');
+
+        document.getElementById('cust-dash-tx-list').innerHTML = txHtml(myTx.slice(0, 4));
+
+        // Pour tab
+        document.getElementById('pour-tab-price').textContent = `₹${price} / cup`;
+        document.getElementById('pour-bal-pill').textContent = `Bal: ₹${Number(m.balance || 0).toLocaleString('en-IN')}`;
+        document.getElementById('slide-to-pour-label').textContent = `Slide right to pour ₹${price} →`;
+        document.getElementById('slide-to-pour-input').disabled = !state.machineOnline || state.relayActive;
+
+        // Top-Up tab
+        document.getElementById('cust-qr-code-text').textContent = m.id;
+        renderQr('cust-qr-container', `BREWPASS_USER:${m.id}`);
+        const packs = [price * 10, price * 30, 1000];
+        document.getElementById('topup-packs-grid').innerHTML = packs.map(amt => {
+          const c = Math.floor(amt / price), rem = amt % price;
+          return `<div class="bg-white rounded-xl p-2 border border-espresso-200/60"><p class="font-extrabold text-sm text-espresso-950">₹${amt.toLocaleString('en-IN')}</p><p class="text-[11px] text-espresso-700">${c} cups${rem ? ` + ₹${rem}` : ''}</p></div>`;
+        }).join('');
+
+        // History tab
+        const filteredTx = state.txFilter === 'ALL' ? myTx : myTx.filter(t => t.type === state.txFilter);
+        document.getElementById('cust-tx-list').innerHTML = txHtml(filteredTx);
+        document.querySelectorAll('.txfilter-btn').forEach(b => {
+          const active = b.dataset.txfilter === state.txFilter;
+          b.className = 'txfilter-btn px-3 py-1 rounded-lg text-xs font-bold transition ' + (active ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-700');
+        });
+      }
+
+      function renderOwner() {
+        ['dashboard', 'topup', 'consumers', 'machine'].forEach(t => {
+          document.getElementById('otab-' + t).classList.toggle('hidden', state.otab !== t);
+        });
+        document.querySelectorAll('.otab-btn').forEach(b => {
+          const active = b.dataset.otab === state.otab;
+          b.className = 'otab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ' + (active ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-700 hover:text-espresso-950');
+        });
+        document.querySelectorAll('.otab-mob').forEach(b => {
+          const active = b.dataset.otab === state.otab;
+          b.className = 'otab-mob flex flex-col items-center justify-center gap-1 text-[11px] font-bold transition ' + (active ? 'text-espresso-900' : 'text-espresso-700/55');
+        });
+
+        const cashTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'CASH').reduce((s, t) => s + t.amount, 0);
+        const upiTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'UPI').reduce((s, t) => s + t.amount, 0);
+        const dispenses = state.transactions.filter(t => t.type === 'DISPENSE');
+        const consumedRev = dispenses.reduce((s, t) => s + Math.abs(t.amount), 0);
+        const floatTotal = state.members.reduce((s, m) => s + (m.balance || 0), 0);
+
+        document.getElementById('kpi-cash').textContent = '₹' + cashTotal.toLocaleString('en-IN');
+        document.getElementById('kpi-upi').textContent = '₹' + upiTotal.toLocaleString('en-IN');
+        document.getElementById('kpi-cups').textContent = String(dispenses.length);
+        document.getElementById('kpi-cups-rev').textContent = `₹${consumedRev.toLocaleString('en-IN')} consumed`;
+        document.getElementById('kpi-members').textContent = String(state.members.length);
+        document.getElementById('kpi-float').textContent = `₹${floatTotal.toLocaleString('en-IN')} total float`;
+        document.getElementById('dash-current-price-sub').textContent = `Currently ₹${state.coffeePrice}/cup`;
+
+        document.getElementById('owner-tx-count').textContent = `${state.transactions.length} records`;
+        document.getElementById('owner-tx-list').innerHTML = state.transactions.length
+          ? state.transactions.slice(0, 20).map(t => {
+              const isCredit = t.amount > 0;
+              return `<div class="py-2.5 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-espresso-950 truncate">${t.memberName} <span class="font-mono font-normal text-espresso-700">(${t.memberId})</span></p><p class="text-[11px] text-espresso-700/75">${t.type === 'TOPUP' ? `Top-Up · ${t.mode}` : 'Coffee Dispensed'} · ${formatTime(t.time)}</p></div><span class="text-xs font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}</span></div>`;
+            }).join('')
+          : '<p class="py-6 text-center text-xs text-espresso-700/60">No transactions yet.</p>';
+
+        // Top-up member select
+        const sel = document.getElementById('owner-member-select');
+        const prev = sel.value || (state.members[0] && state.members[0].id) || '';
+        sel.innerHTML = state.members.length
+          ? state.members.map(m => `<option value="${m.id}" ${m.id === prev ? 'selected' : ''}>${m.name} (${m.id}) — ₹${m.balance}</option>`).join('')
+          : '<option value="">No registered consumers yet</option>';
+
+        // Consumers table
+        document.getElementById('consumers-count-sub').textContent = `${state.members.length} registered consumers`;
+        const q = state.consumerSearch.toLowerCase();
+        const list = state.members.filter(m => {
+          const matchesText = m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q) || (m.phone || '').toLowerCase().includes(q);
+          if (!matchesText) return false;
+          if (state.consumerFilter === 'LOW') return (m.balance || 0) < state.coffeePrice * 2;
+          if (state.consumerFilter === 'ACTIVE') return (m.balance || 0) >= state.coffeePrice;
+          return true;
+        });
+        const tbody = document.getElementById('owner-consumers-tbody');
+        tbody.innerHTML = !list.length
+          ? '<tr><td colspan="6" class="py-6 text-center text-espresso-700/60">No matching consumers found.</td></tr>'
+          : list.map(m => {
+              const bought = state.transactions.filter(t => t.memberId === m.id && t.type === 'DISPENSE').length;
+              const left = Math.floor((m.balance || 0) / state.coffeePrice);
+              return `<tr class="hover:bg-espresso-50/50"><td class="py-3 pr-3 font-bold text-espresso-950">${m.name}</td><td class="py-3 px-3 font-mono text-espresso-800">${m.id}</td><td class="py-3 px-3 text-espresso-700">${m.email}${m.phone ? `<br/><span class="text-[11px] text-espresso-700/70">${m.phone}</span>` : ''}</td><td class="py-3 px-3"><span class="font-extrabold text-espresso-950">₹${Number(m.balance || 0).toLocaleString('en-IN')}</span><span class="text-[11px] text-espresso-700/75 block">${left} cups left</span></td><td class="py-3 px-3 font-semibold text-espresso-900">${bought} cups</td><td class="py-3 pl-3 text-right"><button data-topup-member="${m.id}" class="btn-quick-topup px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-espresso-900 font-bold text-[11px]">+ Top Up</button></td></tr>`;
+            }).join('');
+
+        // Machine & Price tab
+        document.getElementById('owner-price-input').value = String(state.coffeePrice);
+        document.getElementById('pour-duration-slider').value = String(state.pourDurationMs);
+        document.getElementById('pour-duration-label').textContent = `${(state.pourDurationMs / 1000).toFixed(2)}s (${state.pourDurationMs} ms)`;
+        const tBtn = document.getElementById('btn-owner-toggle-machine');
+        tBtn.textContent = state.machineOnline ? 'Enabled' : 'Disabled';
+        tBtn.className = 'text-xs font-bold px-3 py-1 rounded-full ' + (state.machineOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
+        document.getElementById('esp-state-badge').textContent = state.machineOnline ? 'ENABLED' : 'DISABLED';
+        document.getElementById('esp-heartbeat-label').textContent = state.lastHeartbeat ? formatTime(state.lastHeartbeat) : 'Waiting for ESP32';
+      }
+
+      // ---- Tab Switching ----
+      function setCustomerTab(tab) {
+        if (state.ctab === 'pour' && tab !== 'pour') stopCamera();
+        state.ctab = tab;
+        renderCustomer();
+        if (window.lucide) window.lucide.createIcons();
+      }
+      function setOwnerTab(tab) {
+        state.otab = tab;
+        renderOwner();
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      document.querySelectorAll('.ctab-btn, .ctab-mob').forEach(b => b.addEventListener('click', () => setCustomerTab(b.dataset.ctab)));
+      document.querySelectorAll('.otab-btn, .otab-mob').forEach(b => b.addEventListener('click', () => setOwnerTab(b.dataset.otab)));
+      document.querySelectorAll('.jump-otab-btn').forEach(b => b.addEventListener('click', () => setOwnerTab(b.dataset.jumpOtab)));
+
+      document.getElementById('btn-dash-go-pour').addEventListener('click', () => setCustomerTab('pour'));
+      document.getElementById('btn-dash-go-topup').addEventListener('click', () => setCustomerTab('topup'));
+      document.getElementById('btn-dash-view-all-tx').addEventListener('click', () => setCustomerTab('history'));
+      document.getElementById('btn-owner-dash-topup').addEventListener('click', () => setOwnerTab('topup'));
+
+      document.querySelectorAll('.txfilter-btn').forEach(b => {
+        b.addEventListener('click', () => { state.txFilter = b.dataset.txfilter; renderCustomer(); });
+      });
+
+      // ---- Auth Handlers ----
       document.getElementById('tab-signin').addEventListener('click', () => {
         document.getElementById('form-signin').classList.remove('hidden');
         document.getElementById('form-signup').classList.add('hidden');
@@ -1219,64 +1083,46 @@
         document.getElementById('tab-signin').className = 'py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition';
       });
 
-      document.getElementById('btn-demo-consumer').addEventListener('click', () => {
-        document.getElementById('signin-email').value = 'aarav@library.in';
-        document.getElementById('signin-password').value = '123456';
-        document.getElementById('form-signin').requestSubmit();
+      document.getElementById('btn-preview-consumer').addEventListener('click', () => {
+        state.session = { ...state.members[0] };
+        state.ctab = 'dashboard';
+        renderAll();
       });
-      document.getElementById('btn-demo-owner').addEventListener('click', () => {
-        document.getElementById('signin-email').value = 'owner@library.in';
-        document.getElementById('signin-password').value = 'owner123';
-        document.getElementById('form-signin').requestSubmit();
+      document.getElementById('btn-preview-owner').addEventListener('click', () => {
+        state.session = { id: 'OWN-01', name: 'Gyanda Admin', email: 'owner@library.in', role: 'owner' };
+        state.otab = 'dashboard';
+        renderAll();
       });
 
       document.getElementById('form-signin').addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('signin-email').value.trim().toLowerCase();
         const password = document.getElementById('signin-password').value;
-        const err = document.getElementById('signin-error');
-        err.classList.add('hidden');
+        const errEl = document.getElementById('signin-error');
+        errEl.classList.add('hidden');
 
-        if (isLive()) {
-          const btn = document.getElementById('btn-signin-submit');
-          btn.disabled = true;
-          btn.textContent = 'Signing in...';
-          try {
-            const { error } = await sb.auth.signInWithPassword({ email, password });
-            if (error) {
-              err.textContent = error.message;
-              err.classList.remove('hidden');
-            } else {
-              await syncLiveData();
-              navigate(state.session && state.session.role === 'owner' ? '/owner' : '/customer');
-              showToast('Signed in!');
-            }
-          } catch {
-            err.textContent = 'Could not reach Supabase. Switch to Demo Mode in Settings if testing offline.';
-            err.classList.remove('hidden');
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Sign In';
-          }
+        if (!sb) {
+          state.session = email.includes('owner')
+            ? { id: 'OWN-01', name: 'Gyanda Admin', email, role: 'owner' }
+            : { ...state.members[0], email };
+          renderAll();
           return;
         }
 
-        const owner = state.owners.find(o => o.email.toLowerCase() === email && o.pass === password);
-        if (owner) {
-          state.session = { id: owner.id, name: owner.name, email: owner.email, role: 'owner' };
-          saveState();
-          navigate('/owner');
-          return;
+        const btn = document.getElementById('btn-signin-submit');
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+        try {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
+          else { await syncLiveData(); showToast('Signed in!'); }
+        } catch {
+          errEl.textContent = 'Connection error. Check your internet and try again.';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
         }
-        const member = state.members.find(m => m.email.toLowerCase() === email && m.pass === password);
-        if (member) {
-          state.session = { id: member.id, name: member.name, email: member.email, role: 'customer' };
-          saveState();
-          navigate('/customer');
-          return;
-        }
-        err.textContent = 'Invalid email or password.';
-        err.classList.remove('hidden');
       });
 
       document.getElementById('form-signup').addEventListener('submit', async (e) => {
@@ -1285,315 +1131,242 @@
         const email = document.getElementById('signup-email').value.trim().toLowerCase();
         const phone = document.getElementById('signup-phone').value.trim();
         const password = document.getElementById('signup-password').value;
-        const err = document.getElementById('signup-error');
-        err.classList.add('hidden');
+        const errEl = document.getElementById('signup-error');
+        errEl.classList.add('hidden');
 
-        if (isLive()) {
-          const btn = document.getElementById('btn-signup-submit');
-          btn.disabled = true;
-          btn.textContent = 'Creating account...';
-          try {
-            const { data, error } = await sb.auth.signUp({
-              email,
-              password,
-              options: { data: { full_name: name, phone } }
-            });
-            if (error) {
-              err.textContent = error.message;
-              err.classList.remove('hidden');
-            } else if (!data.session) {
-              showToast('Account created! Please check your email to confirm, then sign in.');
-              document.getElementById('tab-signin').click();
-            } else {
-              await syncLiveData();
-              navigate('/customer');
-              showToast('Welcome to Gyanda Coffee! Show your QR at the counter to top up.');
-            }
-          } catch {
-            err.textContent = 'Could not reach Supabase.';
-            err.classList.remove('hidden');
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Create Consumer Wallet';
-          }
+        if (!sb) {
+          const id = `LIB-${101 + state.members.length}`;
+          const m = { id, name, email, phone, balance: 0, role: 'customer' };
+          state.members.unshift(m);
+          state.session = m;
+          renderAll();
           return;
         }
 
-        if (state.members.some(m => m.email.toLowerCase() === email)) {
-          err.textContent = 'An account with this email already exists.';
-          err.classList.remove('hidden');
-          return;
+        const btn = document.getElementById('btn-signup-submit');
+        btn.disabled = true;
+        btn.textContent = 'Creating account...';
+        try {
+          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name, phone } } });
+          if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
+          else if (!data.session) { showToast('Account created! Confirm your email, then sign in.'); document.getElementById('tab-signin').click(); }
+          else { await syncLiveData(); showToast('Account created! Welcome to Gyanda Coffee.'); }
+        } catch {
+          errEl.textContent = 'Connection error. Please try again.';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Create Coffee Wallet';
         }
-        const newId = `LIB-${101 + state.members.length}`;
-        state.members.push({ id: newId, name, email, phone, pass: password, balance: 0, role: 'customer' });
-        state.session = { id: newId, name, email, role: 'customer' };
-        saveState();
-        navigate('/customer');
-        showToast(`Account ${newId} created!`);
       });
 
       document.getElementById('btn-sign-out').addEventListener('click', async () => {
-        if (isLive()) {
-          try { await sb.auth.signOut(); } catch { /* ignore */ }
-        }
+        stopCamera();
+        if (sb) { try { await sb.auth.signOut(); } catch { /* ignore */ } }
         state.session = null;
-        saveState();
-        navigate('/auth');
+        renderAll();
         showToast('Signed out');
       });
 
-      document.getElementById('btn-refresh-live').addEventListener('click', async () => {
+      document.getElementById('btn-sync-now').addEventListener('click', async () => {
         await syncLiveData();
-        showToast('Synced latest wallet & machine data');
+        showToast('Refreshed latest data');
       });
 
-      // ---- Customer Listeners ----
-      document.getElementById('btn-scan-machine').addEventListener('click', () => {
-        const member = getSignedInMember();
-        if (!member) return;
-        if (!state.machineOnline) { showToast('Coffee machine is disabled right now.'); return; }
-        if ((member.balance || 0) < state.coffeePrice) { showToast(`Need at least ₹${state.coffeePrice}. Show your QR at the counter to top up.`); return; }
-        document.getElementById('scan-modal-title').textContent = 'Scan Machine QR';
-        document.getElementById('scan-step-camera').classList.remove('hidden');
-        document.getElementById('scan-step-confirm').classList.add('hidden');
-        document.getElementById('slide-to-pour-input').value = '0';
-        document.getElementById('modal-scan').classList.remove('hidden');
-        startCamera((val) => {
-          if (val.includes(MACHINE_ID) || val.startsWith('MACHINE-')) proceedToPourConfirm();
-          else showToast('Unrecognized QR. Please scan the coffee machine sticker.');
+      // ---- Pour & Camera ----
+      document.getElementById('btn-start-camera').addEventListener('click', () => {
+        startScanner('qr-video', 'qr-camera-fallback', (val) => {
+          showToast(`Machine scanned (${val}) — slide right to pour!`);
         });
       });
-
-      document.getElementById('btn-jump-topup').addEventListener('click', () => {
-        document.getElementById('topup-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
-      document.getElementById('btn-close-scan').addEventListener('click', () => {
-        stopCamera();
-        document.getElementById('modal-scan').classList.add('hidden');
-      });
-      document.getElementById('btn-simulate-machine-scan').addEventListener('click', proceedToPourConfirm);
 
       const slider = document.getElementById('slide-to-pour-input');
       slider.addEventListener('input', () => {
-        const val = Number(slider.value);
-        document.getElementById('slide-to-pour-label').textContent = val > 85 ? 'Release to Pour!' : `Slide right to pour ₹${state.coffeePrice} →`;
+        document.getElementById('slide-to-pour-label').textContent = Number(slider.value) > 85 ? 'Release to Pour!' : `Slide right to pour ₹${state.coffeePrice} →`;
       });
-      slider.addEventListener('change', () => {
-        if (Number(slider.value) >= 92) {
-          document.getElementById('modal-scan').classList.add('hidden');
-          executeDispense();
-        } else {
+      slider.addEventListener('change', async () => {
+        if (Number(slider.value) < 92) {
           slider.value = '0';
           document.getElementById('slide-to-pour-label').textContent = `Slide right to pour ₹${state.coffeePrice} →`;
+          return;
         }
+        slider.value = '0';
+        await triggerDispense();
       });
+
+      async function triggerDispense() {
+        const m = state.members.find(x => x.id === state.session.id) || state.session;
+        if (!state.machineOnline) { showToast('Machine is currently disabled.'); return; }
+        if ((m.balance || 0) < state.coffeePrice) { showToast(`Insufficient balance (₹${state.coffeePrice} needed).`); return; }
+
+        let durationMs = state.pourDurationMs;
+        let charged = state.coffeePrice;
+        let newBal = m.balance - charged;
+
+        if (sb) {
+          try {
+            const { data, error } = await sb.rpc('request_dispense', { p_machine_id: MACHINE_ID });
+            if (error) { showToast(error.message); return; }
+            durationMs = data.duration_ms || durationMs;
+            charged = data.price_inr || charged;
+            newBal = data.new_balance;
+            await syncLiveData();
+          } catch {
+            showToast('Network error sending dispense command.');
+            return;
+          }
+        } else {
+          m.balance = newBal;
+          state.transactions.unshift({ id: 'JOB' + Math.floor(1000 + Math.random() * 9000), memberId: m.id, memberName: m.name, type: 'DISPENSE', amount: -charged, mode: 'WALLET', time: new Date().toISOString() });
+        }
+
+        state.relayActive = true;
+        renderCustomer();
+        const banner = document.getElementById('cust-dispense-status');
+        const bar = document.getElementById('dispense-progress-bar');
+        const cd = document.getElementById('dispense-countdown');
+        const title = document.getElementById('dispense-status-title');
+        const sub = document.getElementById('dispense-status-sub');
+        banner.classList.remove('hidden');
+        title.textContent = 'Pouring Fresh Coffee...';
+        sub.textContent = 'Keep your cup steady under the nozzle.';
+
+        const start = Date.now();
+        clearInterval(activePourTimer);
+        activePourTimer = setInterval(() => {
+          const elapsed = Date.now() - start;
+          bar.style.width = Math.min(100, (elapsed / durationMs) * 100) + '%';
+          cd.textContent = Math.max(0, (durationMs - elapsed) / 1000).toFixed(1) + 's';
+          if (elapsed >= durationMs) {
+            clearInterval(activePourTimer);
+            state.relayActive = false;
+            title.textContent = 'Coffee Ready! Enjoy.';
+            sub.textContent = `₹${charged} deducted · New balance ₹${newBal}.`;
+            renderCustomer();
+            setTimeout(() => banner.classList.add('hidden'), 4500);
+          }
+        }, 80);
+      }
 
       document.getElementById('btn-copy-id').addEventListener('click', () => {
-        const member = getSignedInMember();
-        if (!member) return;
+        if (!state.session) return;
+        const id = state.session.id;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(member.id).then(() => showToast(`Copied ${member.id}`)).catch(() => {
-            const ta = document.createElement('textarea');
-            ta.value = member.id;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            showToast(`Copied ${member.id}`);
-          });
-        }
+          navigator.clipboard.writeText(id).then(() => showToast(`Copied ${id}`)).catch(() => showToast(`ID: ${id}`));
+        } else { showToast(`ID: ${id}`); }
       });
 
-      // ---- Owner Listeners ----
-      document.querySelectorAll('.amt-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-          document.getElementById('owner-amount-input').value = chip.dataset.amt;
+      // ---- Owner Actions ----
+      document.querySelectorAll('.amt-chip').forEach(c => c.addEventListener('click', () => {
+        document.getElementById('owner-amount-input').value = c.dataset.amt;
+      }));
+
+      document.querySelectorAll('.pay-mode-btn').forEach(b => b.addEventListener('click', () => {
+        state.payMode = b.dataset.mode;
+        document.querySelectorAll('.pay-mode-btn').forEach(x => {
+          const active = x.dataset.mode === state.payMode;
+          x.className = 'pay-mode-btn py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (active ? 'border-2 border-espresso-700 bg-espresso-50 text-espresso-950 font-bold' : 'border border-espresso-200 bg-white text-espresso-700 font-semibold');
         });
-      });
-      document.querySelectorAll('.pay-mode-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.payMode = btn.dataset.mode;
-          document.querySelectorAll('.pay-mode-btn').forEach(b => {
-            const active = b.dataset.mode === state.payMode;
-            b.className = 'pay-mode-btn py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (
-              active ? 'border-2 border-espresso-700 bg-espresso-50 text-espresso-950 font-bold'
-                     : 'border border-espresso-200 bg-white text-espresso-700 font-semibold'
-            );
-          });
-        });
-      });
+      }));
 
       document.getElementById('btn-owner-scan-cust').addEventListener('click', () => {
-        if (!state.members.length) { showToast('No consumers registered yet.'); return; }
-        document.getElementById('scan-modal-title').textContent = 'Scan Consumer QR';
-        document.getElementById('scan-step-camera').classList.remove('hidden');
-        document.getElementById('scan-step-confirm').classList.add('hidden');
-        document.getElementById('modal-scan').classList.remove('hidden');
-        startCamera((val) => {
+        document.getElementById('modal-owner-scan').classList.remove('hidden');
+        startScanner('owner-qr-video', 'owner-qr-fallback', (val) => {
           const code = val.replace('BREWPASS_USER:', '').trim();
-          const match = state.members.find(m => m.id === code);
-          document.getElementById('modal-scan').classList.add('hidden');
-          if (match) {
-            document.getElementById('owner-member-select').value = match.id;
-            showToast(`Selected ${match.name} (${match.id})`);
-          } else {
-            showToast(`Member ${code} not found.`);
-          }
+          document.getElementById('modal-owner-scan').classList.add('hidden');
+          const found = state.members.find(m => m.id === code);
+          if (found) { document.getElementById('owner-member-select').value = found.id; showToast(`Selected ${found.name} (${found.id})`); }
+          else { showToast(`Member ${code} not found.`); }
         });
+      });
+      document.getElementById('btn-close-owner-scan').addEventListener('click', () => {
+        stopCamera();
+        document.getElementById('modal-owner-scan').classList.add('hidden');
       });
 
       document.getElementById('owner-topup-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const memberCode = document.getElementById('owner-member-select').value;
+        const code = document.getElementById('owner-member-select').value;
         const amt = parseInt(document.getElementById('owner-amount-input').value, 10);
-        if (!memberCode || isNaN(amt) || amt < 1) { showToast('Select a consumer and valid amount.'); return; }
+        if (!code || isNaN(amt) || amt < 1) { showToast('Select a consumer and valid amount.'); return; }
 
-        if (isLive()) {
+        if (sb) {
           const btn = document.getElementById('btn-owner-topup-submit');
           btn.disabled = true;
           btn.textContent = 'Crediting...';
           try {
-            const { error } = await sb.rpc('topup_wallet', {
-              p_member_code: memberCode,
-              p_amount_inr: amt,
-              p_payment_mode: state.payMode
-            });
-            if (error) {
-              showToast(error.message);
-            } else {
-              await syncLiveData();
-              showToast(`Credited ₹${amt} (${state.payMode}) to ${memberCode}`);
-            }
-          } catch {
-            showToast('Network error contacting Supabase.');
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Confirm & Credit Wallet';
-          }
+            const { error } = await sb.rpc('topup_wallet', { p_member_code: code, p_amount_inr: amt, p_payment_mode: state.payMode });
+            if (error) showToast(error.message);
+            else { await syncLiveData(); showToast(`Credited ₹${amt} (${state.payMode}) to ${code}`); }
+          } catch { showToast('Network error.'); }
+          finally { btn.disabled = false; btn.textContent = 'Confirm & Credit Wallet'; }
           return;
         }
 
-        const member = state.members.find(m => m.id === memberCode);
-        if (!member) return;
-        member.balance += amt;
-        state.transactions.unshift({ id: 'TOP-' + Math.floor(1000 + Math.random() * 9000), memberId: member.id, memberName: member.name, type: 'TOPUP', amount: amt, mode: state.payMode, time: new Date().toISOString(), refunded: false });
-        saveState();
+        const m = state.members.find(x => x.id === code);
+        if (!m) return;
+        m.balance += amt;
+        state.transactions.unshift({ id: 'TOP' + Math.floor(1000 + Math.random() * 9000), memberId: m.id, memberName: m.name, type: 'TOPUP', amount: amt, mode: state.payMode, time: new Date().toISOString() });
         renderOwner();
-        showToast(`Credited ₹${amt} (${state.payMode}) to ${member.name}`);
+        showToast(`Credited ₹${amt} (${state.payMode}) to ${m.name}`);
       });
 
-      async function saveMachineSettings(newPrice, newDuration, newEnabled) {
-        if (isLive()) {
-          try {
-            const { error } = await sb.rpc('update_machine_settings', {
-              p_machine_id: MACHINE_ID,
-              p_price_inr: newPrice,
-              p_pour_duration_ms: newDuration,
-              p_is_enabled: newEnabled
-            });
-            if (error) { showToast(error.message); return; }
-            await syncLiveData();
-            showToast(`Saved: ₹${newPrice}/cup · ${(newDuration / 1000).toFixed(1)}s`);
-          } catch {
-            showToast('Network error saving settings.');
-          }
-          return;
-        }
-        state.coffeePrice = newPrice;
-        state.pourDurationMs = newDuration;
-        state.machineOnline = newEnabled;
-        saveState();
-        renderAll();
-        showToast(`Saved: ₹${newPrice}/cup`);
-      }
-
-      document.getElementById('owner-price-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const newPrice = parseInt(document.getElementById('owner-price-input').value, 10);
-        if (isNaN(newPrice) || newPrice < 1 || newPrice > 500) { showToast('Price must be ₹1–₹500.'); return; }
-        saveMachineSettings(newPrice, state.pourDurationMs, state.machineOnline);
-      });
-
-      document.getElementById('pour-duration-slider').addEventListener('input', (e) => {
-        state.pourDurationMs = parseInt(e.target.value, 10);
-        document.getElementById('pour-duration-label').textContent = `${(state.pourDurationMs / 1000).toFixed(2)}s (${state.pourDurationMs} ms)`;
-      });
-
-      function toggleMachineOnline() {
-        saveMachineSettings(state.coffeePrice, state.pourDurationMs, !state.machineOnline);
-      }
-      document.getElementById('btn-owner-toggle-machine').addEventListener('click', toggleMachineOnline);
-      document.getElementById('btn-esp-toggle-online').addEventListener('click', toggleMachineOnline);
-
-      document.getElementById('owner-consumer-search').addEventListener('input', (e) => {
-        state.consumerSearch = e.target.value;
-        renderOwner();
-      });
+      document.getElementById('owner-consumer-search').addEventListener('input', (e) => { state.consumerSearch = e.target.value; renderOwner(); });
+      document.getElementById('owner-consumer-filter').addEventListener('change', (e) => { state.consumerFilter = e.target.value; renderOwner(); });
 
       document.getElementById('owner-consumers-tbody').addEventListener('click', (e) => {
         const btn = e.target.closest('.btn-quick-topup');
         if (!btn) return;
         document.getElementById('owner-member-select').value = btn.dataset.topupMember;
-        document.getElementById('owner-topup-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setOwnerTab('topup');
         document.getElementById('owner-amount-input').focus();
       });
 
-      document.getElementById('btn-show-machine-qr').addEventListener('click', () => {
+      async function saveMachine(price, dur, enabled) {
+        if (sb) {
+          try {
+            const { error } = await sb.rpc('update_machine_settings', {
+              p_machine_id: MACHINE_ID, p_price_inr: price, p_pour_duration_ms: dur, p_is_enabled: enabled
+            });
+            if (error) { showToast(error.message); return; }
+            await syncLiveData();
+            showToast(`Updated: ₹${price}/cup · ${(dur / 1000).toFixed(1)}s`);
+          } catch { showToast('Network error saving settings.'); }
+          return;
+        }
+        state.coffeePrice = price; state.pourDurationMs = dur; state.machineOnline = enabled;
+        renderAll();
+        showToast(`Updated: ₹${price}/cup`);
+      }
+
+      document.getElementById('owner-price-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const p = parseInt(document.getElementById('owner-price-input').value, 10);
+        if (isNaN(p) || p < 1 || p > 500) { showToast('Enter a price between ₹1 and ₹500.'); return; }
+        saveMachine(p, state.pourDurationMs, state.machineOnline);
+      });
+      document.getElementById('pour-duration-slider').addEventListener('input', (e) => {
+        state.pourDurationMs = parseInt(e.target.value, 10);
+        document.getElementById('pour-duration-label').textContent = `${(state.pourDurationMs / 1000).toFixed(2)}s (${state.pourDurationMs} ms)`;
+      });
+      document.getElementById('btn-owner-toggle-machine').addEventListener('click', () => {
+        saveMachine(state.coffeePrice, state.pourDurationMs, !state.machineOnline);
+      });
+
+      function openMachineSticker() {
         document.getElementById('sticker-price-title').textContent = `Scan for ₹${state.coffeePrice} Coffee`;
         renderQr('machine-qr-box', MACHINE_ID);
         document.getElementById('modal-machine-qr').classList.remove('hidden');
-      });
+      }
+      document.getElementById('btn-show-machine-qr').addEventListener('click', openMachineSticker);
+      document.getElementById('btn-machine-open-qr').addEventListener('click', openMachineSticker);
       document.getElementById('btn-close-machine-qr').addEventListener('click', () => {
         document.getElementById('modal-machine-qr').classList.add('hidden');
       });
 
-      document.getElementById('btn-simulate-hack').addEventListener('click', async () => {
-        const fakeJobId = 'FAKE-' + Math.floor(100000 + Math.random() * 900000);
-        const expected = await computeHmacSha256(DEMO_MACHINE_SECRET, `${fakeJobId}|${MACHINE_ID}|6000|0`);
-        addEspLog('ERR', `BLOCKED ${fakeJobId}: Forged HMAC deadbeef00112233... != ${expected.slice(0, 16)}... Relay stays OFF.`);
-        showToast('Tampered request blocked by HMAC check!');
-      });
-      document.getElementById('btn-clear-esp-log').addEventListener('click', () => {
-        state.espLogs = [];
-        renderEspLogs();
-      });
-
-      // Config Modal
-      document.getElementById('btn-open-config').addEventListener('click', () => {
-        document.getElementById('cfg-url').value = state.supabaseUrl || DEFAULT_SUPABASE_URL;
-        document.getElementById('cfg-key').value = state.supabaseKey || DEFAULT_SUPABASE_KEY;
-        document.getElementById('modal-config').classList.remove('hidden');
-      });
-      document.getElementById('btn-close-config').addEventListener('click', () => {
-        document.getElementById('modal-config').classList.add('hidden');
-      });
-      document.getElementById('config-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        state.useDemo = false;
-        state.supabaseUrl = document.getElementById('cfg-url').value.trim();
-        state.supabaseKey = document.getElementById('cfg-key').value.trim();
-        state.session = null;
-        initSupabase();
-        saveState();
-        document.getElementById('modal-config').classList.add('hidden');
-        await syncLiveData();
-        navigate('/auth');
-        showToast('Connected to Live Supabase!');
-      });
-      document.getElementById('btn-switch-demo').addEventListener('click', () => {
-        state = { ...defaultDemoState(), useDemo: true };
-        initSupabase();
-        saveState();
-        document.getElementById('modal-config').classList.add('hidden');
-        navigate('/auth');
-        showToast('Switched to Offline Demo Mode');
-      });
-
       // Boot
-      initSupabase();
-      window.addEventListener('hashchange', renderAll);
       renderAll();
-      if (isLive()) syncLiveData();
+      if (sb) syncLiveData();
     })();
   </script>
 </body>
