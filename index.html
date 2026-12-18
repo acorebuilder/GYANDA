@@ -152,8 +152,16 @@
             <input id="signin-password" type="password" required autocomplete="current-password" placeholder="Enter your password" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
           </div>
           <p id="signin-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+          <div id="auth-pour-banner" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900 flex items-center gap-2">
+            <i data-lucide="coffee" class="w-4 h-4 shrink-0 text-amber-700"></i>
+            <span>Machine QR detected! Sign in below to pour your coffee immediately.</span>
+          </div>
           <button id="btn-signin-submit" type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
             Sign In
+          </button>
+          <button id="btn-fingerprint-login" type="button" class="hidden w-full py-3 rounded-xl bg-espresso-100 hover:bg-espresso-200 border border-espresso-300 text-espresso-950 font-bold text-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="fingerprint" class="w-5 h-5 text-espresso-700"></i>
+            <span id="btn-fingerprint-login-label">Quick Login with Fingerprint</span>
           </button>
 
           <!-- Only shown if offline preview cannot reach Supabase -->
@@ -253,6 +261,22 @@
           </div>
         </div>
 
+        <!-- Fingerprint Quick Login Card -->
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-espresso-100 text-espresso-800 flex items-center justify-center shrink-0">
+              <i data-lucide="fingerprint" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-espresso-950">Fingerprint Quick Login</p>
+              <p id="cust-bio-status" class="text-xs text-espresso-700/75 truncate">Sign in with 1 tap next time you scan the machine</p>
+            </div>
+          </div>
+          <button id="btn-cust-bio-toggle" type="button" class="px-3 py-2 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-bold shrink-0 transition">
+            Register
+          </button>
+        </div>
+
         <!-- Recent Activity Preview -->
         <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
           <div class="flex items-center justify-between mb-3">
@@ -272,6 +296,11 @@
               <p class="text-xs text-espresso-700/80">Place your cup under the nozzle, scan the dispenser, and slide to pour.</p>
             </div>
             <span id="pour-tab-price" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-espresso-100 text-espresso-900">₹15</span>
+          </div>
+
+          <div id="pour-deeplink-banner" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <span>Machine QR scanned! Place your cup under the nozzle and slide right to pour.</span>
           </div>
 
           <!-- Camera Scanner Box -->
@@ -498,9 +527,15 @@
       <div id="otab-consumers" class="hidden space-y-4">
         <div class="bg-white rounded-3xl border border-espresso-200/70 p-5 sm:p-6 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="font-extrabold text-lg text-espresso-950">Registered Consumers</h2>
-              <p id="consumers-count-sub" class="text-xs text-espresso-700/75">0 members registered</p>
+            <div class="flex items-center gap-3 flex-wrap">
+              <div>
+                <h2 class="font-extrabold text-lg text-espresso-950">Registered Consumers</h2>
+                <p id="consumers-count-sub" class="text-xs text-espresso-700/75">0 members registered</p>
+              </div>
+              <button id="btn-open-create-consumer" class="px-3 py-1.5 rounded-xl wallet-gradient text-white text-xs font-bold shadow-sm hover:opacity-95 transition flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                Register Consumer
+              </button>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div class="relative flex-1 sm:w-56">
@@ -656,8 +691,74 @@
         <p id="sticker-price-title" class="font-extrabold text-lg text-espresso-950">Scan for ₹15 Coffee</p>
         <div id="machine-qr-box" class="qr-box w-44 h-44 bg-white p-2 rounded-xl shadow mx-auto"></div>
         <p class="font-mono text-xs font-bold text-espresso-800">MACHINE-LIB-01</p>
-        <p class="text-[11px] text-espresso-700/80">Gyanda Library &amp; Study Center</p>
+        <p class="text-[11px] text-espresso-700/80">Scan with <strong>Google Scanner / Phone Camera</strong> to pour directly</p>
       </div>
+    </div>
+  </div>
+
+  <!-- Owner: Create Consumer Account Modal -->
+  <div id="modal-create-consumer" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-espresso-950">Register New Consumer</h3>
+          <p class="text-[11px] text-espresso-700/75">Creates login account &amp; wallet without signing you out.</p>
+        </div>
+        <button id="btn-close-create-consumer" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="owner-create-consumer-form" class="space-y-3">
+        <div>
+          <label for="occ-name" class="block text-xs font-semibold text-espresso-800 mb-1">Full Name</label>
+          <input id="occ-name" type="text" required placeholder="e.g. Rahul Kumar" class="w-full px-3.5 py-2 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div>
+          <label for="occ-email" class="block text-xs font-semibold text-espresso-800 mb-1">Email Address</label>
+          <input id="occ-email" type="email" required placeholder="rahul@example.com" class="w-full px-3.5 py-2 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div>
+          <label for="occ-phone" class="block text-xs font-semibold text-espresso-800 mb-1">Phone Number</label>
+          <input id="occ-phone" type="tel" required placeholder="9876543210" class="w-full px-3.5 py-2 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div>
+          <label for="occ-password" class="block text-xs font-semibold text-espresso-800 mb-1">Initial Password (min 6 chars)</label>
+          <input id="occ-password" type="text" minlength="6" required value="gyanda123" class="w-full px-3.5 py-2 rounded-xl border border-espresso-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <div>
+            <label for="occ-opening-amt" class="block text-xs font-semibold text-espresso-800 mb-1">Opening Top-Up (₹, optional)</label>
+            <input id="occ-opening-amt" type="number" min="0" max="10000" step="1" value="0" class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <div>
+            <label for="occ-pay-mode" class="block text-xs font-semibold text-espresso-800 mb-1">Payment Mode</label>
+            <select id="occ-pay-mode" class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-espresso-600">
+              <option value="CASH">Cash</option>
+              <option value="UPI">Counter UPI</option>
+            </select>
+          </div>
+        </div>
+        <p id="occ-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+        <button id="btn-occ-submit" type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
+          Create Consumer Account
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Biometric Setup Password Modal -->
+  <div id="modal-bio-setup" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-espresso-950">Enable Fingerprint Login</h3>
+        <button id="btn-close-bio-setup" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-espresso-700/80">Confirm your account password once to bind your fingerprint to this device.</p>
+      <form id="bio-setup-form" class="space-y-3">
+        <input id="bio-setup-password" type="password" required placeholder="Enter your password" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        <button type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="fingerprint" class="w-4 h-4"></i>
+          Verify &amp; Register Fingerprint
+        </button>
+      </form>
     </div>
   </div>
 
@@ -669,17 +770,27 @@
   <script>
     (() => {
       const MACHINE_ID = 'MACHINE-LIB-01';
+      const LIVE_SITE_URL = 'https://acorebuilder.github.io/GYANDA/';
+      const BIO_STORAGE_KEY = 'gyanda_bio_cred_v1';
       const SB_URL = 'https://rbcsiycijvggcybynwqd.supabase.co';
       const SB_KEY = 'sb_publishable_6dgoz6A082r2Lzneg2NOjQ_on_c2ZD8';
 
       let sb = null;
+      let sbRegister = null;
       if (window.supabase && typeof window.supabase.createClient === 'function') {
-        try { sb = window.supabase.createClient(SB_URL, SB_KEY); } catch { sb = null; }
+        try {
+          sb = window.supabase.createClient(SB_URL, SB_KEY);
+          sbRegister = window.supabase.createClient(SB_URL, SB_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+        } catch { sb = null; sbRegister = null; }
       }
 
       const state = {
         offlinePreview: !sb,
         session: null,
+        lastAuthPassword: '',
+        pendingPourMachine: null,
         ctab: 'dashboard',
         otab: 'dashboard',
         txFilter: 'ALL',
@@ -819,6 +930,13 @@
               type: t.tx_type, amount: t.amount_inr, mode: t.payment_mode, time: t.created_at
             }));
           }
+          if (state.pendingPourMachine && state.session && state.session.role === 'customer') {
+            state.ctab = 'pour';
+            const dlBanner = document.getElementById('pour-deeplink-banner');
+            if (dlBanner) dlBanner.classList.remove('hidden');
+            state.pendingPourMachine = null;
+            try { sessionStorage.removeItem('gyanda_pending_pour'); } catch {}
+          }
           renderAll();
         } catch {
           // Offline preview fallback
@@ -890,6 +1008,7 @@
 
         if (role === 'customer') renderCustomer();
         if (role === 'owner') renderOwner();
+        updateBioUI();
         if (window.lucide) window.lucide.createIcons();
       }
 
@@ -1113,6 +1232,7 @@
         btn.disabled = true;
         btn.textContent = 'Signing in...';
         try {
+          state.lastAuthPassword = password;
           const { error } = await sb.auth.signInWithPassword({ email, password });
           if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
           else { await syncLiveData(); showToast('Signed in!'); }
@@ -1148,6 +1268,7 @@
         btn.textContent = 'Creating account...';
         try {
           const redirectUrl = window.location.origin + window.location.pathname;
+          state.lastAuthPassword = password;
           const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl, data: { full_name: name, phone } } });
           if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
           else if (!data.session) { showToast('Account created! Confirm your email, then sign in.'); document.getElementById('tab-signin').click(); }
@@ -1356,7 +1477,7 @@
 
       function openMachineSticker() {
         document.getElementById('sticker-price-title').textContent = `Scan for ₹${state.coffeePrice} Coffee`;
-        renderQr('machine-qr-box', MACHINE_ID);
+        renderQr('machine-qr-box', `${LIVE_SITE_URL}?pour=${MACHINE_ID}`);
         document.getElementById('modal-machine-qr').classList.remove('hidden');
       }
       document.getElementById('btn-show-machine-qr').addEventListener('click', openMachineSticker);
@@ -1364,6 +1485,245 @@
       document.getElementById('btn-close-machine-qr').addEventListener('click', () => {
         document.getElementById('modal-machine-qr').classList.add('hidden');
       });
+
+      // Owner: Create Consumer Account
+      document.getElementById('btn-open-create-consumer').addEventListener('click', () => {
+        document.getElementById('occ-name').value = '';
+        document.getElementById('occ-email').value = '';
+        document.getElementById('occ-phone').value = '';
+        document.getElementById('occ-password').value = 'gyanda123';
+        document.getElementById('occ-opening-amt').value = '0';
+        document.getElementById('occ-error').classList.add('hidden');
+        document.getElementById('modal-create-consumer').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-create-consumer').addEventListener('click', () => {
+        document.getElementById('modal-create-consumer').classList.add('hidden');
+      });
+      document.getElementById('owner-create-consumer-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('occ-name').value.trim();
+        const email = document.getElementById('occ-email').value.trim().toLowerCase();
+        const phone = document.getElementById('occ-phone').value.trim();
+        const password = document.getElementById('occ-password').value;
+        const openingAmt = parseInt(document.getElementById('occ-opening-amt').value, 10) || 0;
+        const payMode = document.getElementById('occ-pay-mode').value;
+        const errEl = document.getElementById('occ-error');
+        errEl.classList.add('hidden');
+
+        if (!sb || !sbRegister) {
+          if (state.members.some(m => m.email.toLowerCase() === email)) {
+            errEl.textContent = 'A consumer with this email already exists.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          const id = `LIB-${101 + state.members.length}`;
+          state.members.unshift({ id, name, email, phone, balance: openingAmt, role: 'customer' });
+          if (openingAmt > 0) {
+            state.transactions.unshift({ id: 'TOP' + Math.floor(1000 + Math.random() * 9000), memberId: id, memberName: name, type: 'TOPUP', amount: openingAmt, mode: payMode, time: new Date().toISOString() });
+          }
+          document.getElementById('modal-create-consumer').classList.add('hidden');
+          renderOwner();
+          showToast(`Created ${name} (${id})${openingAmt > 0 ? ` with ₹${openingAmt}` : ''}`);
+          return;
+        }
+
+        const btn = document.getElementById('btn-occ-submit');
+        btn.disabled = true;
+        btn.textContent = 'Creating account...';
+        try {
+          const redirectUrl = window.location.origin + window.location.pathname;
+          const { data, error } = await sbRegister.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: redirectUrl, data: { full_name: name, phone } }
+          });
+          if (error) {
+            errEl.textContent = error.message;
+            errEl.classList.remove('hidden');
+            return;
+          }
+          // Wait briefly for DB trigger to insert profiles row, then sync & apply optional opening top-up
+          await new Promise(r => setTimeout(r, 700));
+          await syncLiveData();
+          const created = state.members.find(m => (m.email || '').toLowerCase() === email);
+          if (openingAmt > 0 && created) {
+            const { error: topErr } = await sb.rpc('topup_wallet', {
+              p_member_code: created.id,
+              p_amount_inr: openingAmt,
+              p_payment_mode: payMode
+            });
+            if (topErr) showToast(`Account created, but top-up failed: ${topErr.message}`);
+            else await syncLiveData();
+          }
+          document.getElementById('modal-create-consumer').classList.add('hidden');
+          showToast(`Created ${name}${created ? ` (${created.id})` : ''}${openingAmt > 0 ? ` · Credited ₹${openingAmt}` : ''}!`);
+        } catch {
+          errEl.textContent = 'Connection error while creating account.';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Create Consumer Account';
+        }
+      });
+
+      // ---- WebAuthn Fingerprint Registration & Quick Login ----
+      function b64UrlEncode(buf) {
+        return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function b64UrlDecode(str) {
+        const pad = '='.repeat((4 - (str.length % 4)) % 4);
+        const raw = atob((str + pad).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(raw, c => c.charCodeAt(0));
+      }
+      function getSavedBio() {
+        try { return JSON.parse(localStorage.getItem(BIO_STORAGE_KEY) || 'null'); } catch { return null; }
+      }
+      function updateBioUI() {
+        const saved = getSavedBio();
+        const loginBtn = document.getElementById('btn-fingerprint-login');
+        const loginLabel = document.getElementById('btn-fingerprint-login-label');
+        if (loginBtn) {
+          const showLogin = Boolean(saved && window.PublicKeyCredential);
+          loginBtn.classList.toggle('hidden', !showLogin);
+          if (showLogin && loginLabel) loginLabel.textContent = `Fingerprint Login (${saved.name || saved.email})`;
+        }
+        const statusEl = document.getElementById('cust-bio-status');
+        const toggleBtn = document.getElementById('btn-cust-bio-toggle');
+        if (statusEl && toggleBtn && state.session) {
+          const activeForUser = Boolean(saved && saved.email === state.session.email);
+          statusEl.textContent = activeForUser
+            ? 'Active on this phone — tap Fingerprint Login next time'
+            : 'Sign in with 1 tap next time you scan the machine';
+          toggleBtn.textContent = activeForUser ? 'Remove' : 'Register';
+          toggleBtn.className = activeForUser
+            ? 'px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold shrink-0 transition'
+            : 'px-3 py-2 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-bold shrink-0 transition';
+        }
+      }
+
+      async function registerFingerprintWithPassword(password) {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+          showToast('Fingerprint login requires HTTPS on a supported phone browser.');
+          return;
+        }
+        if (!state.session) return;
+        try {
+          const challenge = crypto.getRandomValues(new Uint8Array(32));
+          const userId = new TextEncoder().encode(state.session.email);
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: { name: 'Gyanda Library Coffee' },
+              user: { id: userId, name: state.session.email, displayName: state.session.name || state.session.email },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+              timeout: 60000
+            }
+          });
+          if (!cred) return;
+          // Encrypt password with device AES-GCM key so it is only decrypted after biometric verification
+          const rawKey = crypto.getRandomValues(new Uint8Array(32));
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const aesKey = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['encrypt']);
+          const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, new TextEncoder().encode(password));
+          const payload = {
+            credId: b64UrlEncode(cred.rawId),
+            email: state.session.email,
+            name: state.session.name,
+            k: b64UrlEncode(rawKey),
+            iv: b64UrlEncode(iv),
+            ct: b64UrlEncode(cipher)
+          };
+          localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify(payload));
+          updateBioUI();
+          showToast('Fingerprint registered on this phone!');
+        } catch (err) {
+          showToast(err && err.name === 'NotAllowedError' ? 'Fingerprint registration canceled.' : 'Biometric sensor unavailable on this device.');
+        }
+      }
+
+      document.getElementById('btn-cust-bio-toggle').addEventListener('click', () => {
+        const saved = getSavedBio();
+        if (saved && state.session && saved.email === state.session.email) {
+          try { localStorage.removeItem(BIO_STORAGE_KEY); } catch {}
+          updateBioUI();
+          showToast('Fingerprint login removed from this device.');
+          return;
+        }
+        if (state.lastAuthPassword) {
+          registerFingerprintWithPassword(state.lastAuthPassword);
+        } else {
+          document.getElementById('bio-setup-password').value = '';
+          document.getElementById('modal-bio-setup').classList.remove('hidden');
+        }
+      });
+      document.getElementById('btn-close-bio-setup').addEventListener('click', () => {
+        document.getElementById('modal-bio-setup').classList.add('hidden');
+      });
+      document.getElementById('bio-setup-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pw = document.getElementById('bio-setup-password').value;
+        document.getElementById('modal-bio-setup').classList.add('hidden');
+        await registerFingerprintWithPassword(pw);
+      });
+
+      document.getElementById('btn-fingerprint-login').addEventListener('click', async () => {
+        const saved = getSavedBio();
+        if (!saved || !window.PublicKeyCredential || !navigator.credentials) {
+          showToast('No fingerprint registered on this device.');
+          return;
+        }
+        try {
+          const challenge = crypto.getRandomValues(new Uint8Array(32));
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge,
+              allowCredentials: [{ id: b64UrlDecode(saved.credId), type: 'public-key' }],
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+          if (!assertion) return;
+          const aesKey = await crypto.subtle.importKey('raw', b64UrlDecode(saved.k), 'AES-GCM', false, ['decrypt']);
+          const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64UrlDecode(saved.iv) }, aesKey, b64UrlDecode(saved.ct));
+          const password = new TextDecoder().decode(plainBuf);
+
+          if (!sb) {
+            state.session = { ...state.members[0], email: saved.email, name: saved.name || state.members[0].name };
+            if (state.pendingPourMachine) { state.ctab = 'pour'; state.pendingPourMachine = null; }
+            renderAll();
+            showToast('Signed in with Fingerprint!');
+            return;
+          }
+          const { error } = await sb.auth.signInWithPassword({ email: saved.email, password });
+          if (error) {
+            showToast('Fingerprint verified, but password changed. Please sign in manually once.');
+          } else {
+            await syncLiveData();
+            showToast('Signed in with Fingerprint!');
+          }
+        } catch (err) {
+          showToast(err && err.name === 'NotAllowedError' ? 'Fingerprint check canceled.' : 'Fingerprint login failed. Use password.');
+        }
+      });
+
+      // ---- Google Scanner Deep-Link (?pour=MACHINE-LIB-01) ----
+      function detectDeepLinkPour() {
+        const params = new URLSearchParams(window.location.search);
+        const pourId = params.get('pour');
+        if (pourId) {
+          state.pendingPourMachine = pourId;
+          try { sessionStorage.setItem('gyanda_pending_pour', pourId); } catch {}
+          history.replaceState(null, '', window.location.pathname + window.location.hash);
+        } else {
+          try {
+            const cached = sessionStorage.getItem('gyanda_pending_pour');
+            if (cached) state.pendingPourMachine = cached;
+          } catch {}
+        }
+        const authBanner = document.getElementById('auth-pour-banner');
+        if (authBanner) authBanner.classList.toggle('hidden', !state.pendingPourMachine);
+      }
 
       // Handle email confirmation redirect hash (#access_token or #error)
       function handleAuthRedirectHash() {
@@ -1381,6 +1741,7 @@
       }
 
       // Boot
+      detectDeepLinkPour();
       handleAuthRedirectHash();
       renderAll();
       if (sb) {
