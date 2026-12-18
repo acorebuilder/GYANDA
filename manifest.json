@@ -1,0 +1,10 @@
+{
+  "name": "BrewPass — Library Coffee",
+  "short_name": "BrewPass",
+  "description": "₹15/cup library prepaid coffee wallet and ESP32 dispenser",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#faf6f1",
+  "theme_color": "#4a2518",
+  "icons": []
+}

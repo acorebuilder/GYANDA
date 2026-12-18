@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BrewPass — Library Coffee Auth, Wallet &amp; ESP32 Dispenser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            espresso: {
+              50: '#fdf8f3',
+              100: '#f7ece0',
+              200: '#edd5bb',
+              300: '#e0b78d',
+              400: '#d1925c',
+              500: '#c4763a',
+              600: '#b6612e',
+              700: '#974b28',
+              800: '#7a3e27',
+              900: '#4a2518',
+              950: '#26120b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #faf6f1; color: #26120b; }
+    .wallet-gradient {
+      background: linear-gradient(135deg, #2b150d 0%, #4d2616 55%, #7c3f23 100%);
+    }
+    .pour-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 52px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #c4763a 0%, #7a3e27 100%);
+      outline: none;
+      cursor: pointer;
+    }
+    .pour-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #4a2518;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+    }
+    .pour-slider::-moz-range-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 3px solid #4a2518;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.15); opacity: 0; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+    .pulse-ring::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      border: 2px solid currentColor;
+      animation: pulse-ring 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    .qr-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-espresso-200/70">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl wallet-gradient text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="coffee" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-espresso-950 leading-none">BrewPass</h1>
+            <span id="header-price-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-espresso-100 text-espresso-800">₹15 / cup</span>
+          </div>
+          <p id="header-route-label" class="text-[11px] font-mono text-espresso-700/75 hidden sm:block">page: /auth</p>
+        </div>
+      </div>
+
+      <!-- Contextual Page Navigation (shown based on signed-in role) -->
+      <nav id="owner-nav-pills" class="hidden flex items-center bg-espresso-100/80 p-1 rounded-xl gap-1" aria-label="Owner Pages">
+        <a href="#/owner" id="nav-owner" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-espresso-950 shadow-sm">
+          Owner Counter
+        </a>
+        <a href="#/esp32" id="nav-esp32" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-espresso-800 hover:text-espresso-950 flex items-center gap-1.5">
+          <span id="nav-esp-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          ESP32 Monitor
+        </a>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <button id="btn-open-config" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-800 transition">
+          <span id="mode-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="mode-label">Demo Mode</span>
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btn-sign-out" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-xs font-bold text-espresso-900 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- ==================== PAGE 1: AUTH PAGE (#/auth) ==================== -->
+    <section id="page-auth" class="max-w-md mx-auto py-4 space-y-5">
+      <div class="bg-white rounded-3xl border border-espresso-200/80 p-6 sm:p-7 shadow-sm space-y-5">
+        <div class="text-center space-y-1.5">
+          <div class="w-12 h-12 rounded-2xl wallet-gradient text-white flex items-center justify-center mx-auto shadow">
+            <i data-lucide="key-round" class="w-6 h-6"></i>
+          </div>
+          <h2 class="font-extrabold text-xl text-espresso-950">Welcome to BrewPass</h2>
+          <p class="text-xs text-espresso-700/80">Sign in as a library member or counter owner, or register a new coffee wallet.</p>
+        </div>
+
+        <!-- Auth Mode Tabs -->
+        <div class="grid grid-cols-2 bg-espresso-100/80 p-1 rounded-xl gap-1">
+          <button type="button" id="tab-signin" class="py-2 rounded-lg text-xs font-bold bg-white text-espresso-950 shadow-sm transition">Sign In</button>
+          <button type="button" id="tab-signup" class="py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition">Register Account</button>
+        </div>
+
+        <!-- Sign In Form -->
+        <form id="form-signin" class="space-y-3.5">
+          <div>
+            <label for="signin-email" class="block text-xs font-semibold text-espresso-800 mb-1">Email or Member ID</label>
+            <input id="signin-email" type="text" required placeholder="e.g. aarav@library.in or owner@library.in" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <div>
+            <label for="signin-password" class="block text-xs font-semibold text-espresso-800 mb-1">Password</label>
+            <input id="signin-password" type="password" required placeholder="Enter password" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <p id="signin-error" class="hidden text-xs font-semibold text-red-600"></p>
+          <button type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
+            Sign In
+          </button>
+
+          <!-- Demo Quick-Fill Credentials -->
+          <div class="pt-2 border-t border-espresso-100 space-y-2">
+            <p class="text-[11px] font-semibold text-espresso-700/75 text-center">Quick Demo Login (click to test each separate page)</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-demo-consumer" class="py-2 px-2.5 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900 transition">
+                Consumer Page
+              </button>
+              <button type="button" id="btn-demo-owner" class="py-2 px-2.5 rounded-xl bg-espresso-50 hover:bg-espresso-100 border border-espresso-200 text-xs font-bold text-espresso-900 transition">
+                Owner Page
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="form-signup" class="hidden space-y-3">
+          <div>
+            <label for="signup-name" class="block text-xs font-semibold text-espresso-800 mb-1">Full Name</label>
+            <input id="signup-name" type="text" required placeholder="e.g. Ananya Singh" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <div>
+            <label for="signup-email" class="block text-xs font-semibold text-espresso-800 mb-1">Email Address</label>
+            <input id="signup-email" type="email" required placeholder="ananya@library.in" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <div>
+            <label for="signup-phone" class="block text-xs font-semibold text-espresso-800 mb-1">Phone Number</label>
+            <input id="signup-phone" type="tel" required placeholder="9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <div>
+            <label for="signup-password" class="block text-xs font-semibold text-espresso-800 mb-1">Create Password (min 6 chars)</label>
+            <input id="signup-password" type="password" minlength="6" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-sm focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+          <p id="signup-error" class="hidden text-xs font-semibold text-red-600"></p>
+          <button type="submit" class="w-full py-3 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition">
+            Create Consumer Wallet
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: CUSTOMER PAGE (#/customer) ==================== -->
+    <section id="page-customer" class="hidden space-y-5">
+      <!-- Signed-in Member Strip -->
+      <div class="bg-white rounded-2xl border border-espresso-200/70 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-espresso-100 text-espresso-800 font-bold text-sm flex items-center justify-center" id="cust-avatar">AS</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="cust-name-display" class="text-sm font-bold text-espresso-950">Aarav Sharma</span>
+              <span id="cust-id-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-espresso-100 text-espresso-800">LIB-101</span>
+            </div>
+            <p id="cust-contact-display" class="text-xs text-espresso-700/75">aarav@library.in</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">Verified Member</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Column -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Wallet Card -->
+          <div class="wallet-gradient text-white rounded-3xl p-6 shadow-lg relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/5 pointer-events-none"></div>
+            <div class="absolute -left-8 -bottom-12 w-36 h-36 rounded-full bg-espresso-400/10 pointer-events-none"></div>
+
+            <div class="flex items-start justify-between gap-3 relative z-10">
+              <div>
+                <p class="text-xs uppercase tracking-wider text-espresso-200/80 font-semibold">Library Coffee Wallet</p>
+                <div class="mt-1.5 flex items-baseline gap-2.5">
+                  <span id="cust-balance" class="text-4xl sm:text-5xl font-extrabold tracking-tight">₹150</span>
+                  <span id="cust-cups-left" class="text-sm font-semibold text-espresso-200 bg-white/10 px-2.5 py-1 rounded-full">10 cups left</span>
+                </div>
+              </div>
+              <div id="cust-machine-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>Machine Online</span>
+              </div>
+            </div>
+
+            <div id="cust-low-balance" class="hidden mt-4 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-300/30 text-amber-100 text-xs font-medium flex items-center gap-2 relative z-10">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+              <span>Low balance — top up at the library counter using your QR code.</span>
+            </div>
+
+            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-10">
+              <button id="btn-scan-machine" class="w-full py-3.5 px-4 rounded-2xl bg-white text-espresso-950 font-bold text-sm shadow-md hover:bg-espresso-50 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                <i data-lucide="qr-code" class="w-5 h-5 text-espresso-700"></i>
+                <span id="btn-scan-label">Scan to Pour (₹15)</span>
+              </button>
+              <button id="btn-jump-topup" class="w-full py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+                <span>Counter Top-Up QR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Dispense Progress Banner -->
+          <div id="cust-dispense-status" class="hidden bg-white rounded-2xl border-2 border-espresso-400 p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="relative w-3 h-3 rounded-full bg-espresso-600 text-espresso-600 pulse-ring"></span>
+                <p id="dispense-status-title" class="font-bold text-sm text-espresso-950">Verifying HMAC-SHA256 &amp; Pouring...</p>
+              </div>
+              <span id="dispense-countdown" class="text-xs font-mono font-bold text-espresso-700">6.0s</span>
+            </div>
+            <div class="w-full h-2.5 bg-espresso-100 rounded-full overflow-hidden">
+              <div id="dispense-progress-bar" class="h-full bg-espresso-600 rounded-full transition-all duration-100" style="width: 0%"></div>
+            </div>
+            <p id="dispense-status-sub" class="mt-2 text-xs text-espresso-700/80">Relay active on MACHINE-LIB-01. Please keep your cup steady.</p>
+          </div>
+
+          <!-- Wallet History -->
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-espresso-600"></i>
+                Recent Activity
+              </h2>
+              <span id="cust-tx-count" class="text-xs text-espresso-700/70 font-medium">0 entries</span>
+            </div>
+            <div id="cust-tx-list" class="divide-y divide-espresso-100 max-h-80 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Top-Up Area -->
+        <div id="topup-card" class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm flex flex-col items-center text-center">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-espresso-100 text-espresso-800">Counter Top-Up Pass</span>
+            <h2 class="mt-2 font-extrabold text-lg text-espresso-950">Add Money at Library Desk</h2>
+            <p class="mt-1 text-xs text-espresso-700/80 max-w-xs">
+              Show this QR code at the counter, pay via <strong>Cash or UPI</strong> (0% fee), and your wallet updates instantly.
+            </p>
+
+            <div class="mt-5 p-4 rounded-2xl bg-espresso-50 border border-espresso-200/80">
+              <div id="cust-qr-container" class="qr-box w-44 h-44 bg-white p-2 rounded-xl shadow-inner mx-auto"></div>
+              <div class="mt-3 flex items-center justify-center gap-2">
+                <span id="cust-qr-code-text" class="font-mono font-bold text-sm text-espresso-950 tracking-wider">LIB-101</span>
+                <button id="btn-copy-id" class="p-1.5 rounded-lg hover:bg-espresso-200/60 text-espresso-700 transition" title="Copy Member ID">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-5 w-full bg-espresso-50/70 rounded-2xl p-3.5 text-left">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-espresso-700/80 mb-2">Popular Counter Top-Ups</p>
+              <div id="topup-packs-grid" class="grid grid-cols-3 gap-2 text-center"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: OWNER COUNTER PAGE (#/owner) ==================== -->
+    <section id="page-owner" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-extrabold text-xl text-espresso-950">Owner &amp; Counter Dashboard</h2>
+          <p class="text-xs text-espresso-700/80">Authenticated Owner Session · Dynamic Pricing &amp; Consumer Directory</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-show-machine-qr" class="px-3 py-2 rounded-xl bg-white border border-espresso-200 hover:bg-espresso-50 text-xs font-semibold text-espresso-900 flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            Machine QR Sticker
+          </button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+          <p class="text-xs text-espresso-700/80 font-medium">Counter Cash</p>
+          <p id="kpi-cash" class="mt-1 text-2xl font-extrabold text-emerald-700">₹0</p>
+          <p class="text-[11px] text-espresso-700/60 mt-0.5">Collected at desk</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+          <p class="text-xs text-espresso-700/80 font-medium">Counter UPI</p>
+          <p id="kpi-upi" class="mt-1 text-2xl font-extrabold text-indigo-700">₹0</p>
+          <p class="text-[11px] text-espresso-700/60 mt-0.5">0% gateway fee</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+          <p class="text-xs text-espresso-700/80 font-medium">Cups Dispensed</p>
+          <p id="kpi-cups" class="mt-1 text-2xl font-extrabold text-espresso-950">0</p>
+          <p id="kpi-cups-rev" class="text-[11px] text-espresso-700/70 mt-0.5">₹0 consumed</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-espresso-200/70 p-4 shadow-sm">
+          <p class="text-xs text-espresso-700/80 font-medium">Registered Consumers</p>
+          <p id="kpi-members" class="mt-1 text-2xl font-extrabold text-amber-700">0</p>
+          <p id="kpi-float" class="text-[11px] text-espresso-700/60 mt-0.5">₹0 wallet float</p>
+        </div>
+      </div>
+
+      <!-- Top-Up + Pricing/Relay Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Counter Top-Up Terminal -->
+        <div class="lg:col-span-6 bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-extrabold text-base text-espresso-950 flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-5 h-5 text-espresso-600"></i>
+              Credit Consumer Wallet
+            </h3>
+            <button id="btn-owner-scan-cust" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-espresso-900 flex items-center gap-1">
+              <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+              Scan QR
+            </button>
+          </div>
+
+          <form id="owner-topup-form" class="space-y-4">
+            <div>
+              <label for="owner-member-select" class="block text-xs font-semibold text-espresso-800 mb-1">Select Consumer</label>
+              <select id="owner-member-select" class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 bg-espresso-50/40 text-sm font-semibold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600"></select>
+            </div>
+
+            <div>
+              <label for="owner-amount-input" class="block text-xs font-semibold text-espresso-800 mb-1">Top-Up Amount (₹)</label>
+              <div class="grid grid-cols-4 gap-2 mb-2">
+                <button type="button" data-amt="150" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹150</button>
+                <button type="button" data-amt="300" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹300</button>
+                <button type="button" data-amt="500" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹500</button>
+                <button type="button" data-amt="1000" class="amt-chip py-1.5 rounded-lg border border-espresso-200 text-xs font-bold text-espresso-900 hover:bg-espresso-100 transition">₹1,000</button>
+              </div>
+              <input id="owner-amount-input" type="number" min="1" max="10000" step="1" value="1000" required class="w-full px-3.5 py-2.5 rounded-xl border border-espresso-200 text-base font-bold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-espresso-800 mb-1">Payment Received Via</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="pay-mode-cash" data-mode="CASH" class="pay-mode-btn py-2.5 rounded-xl border-2 border-espresso-700 bg-espresso-50 text-espresso-950 font-bold text-sm flex items-center justify-center gap-2">
+                  <i data-lucide="banknote" class="w-4 h-4"></i> Cash
+                </button>
+                <button type="button" id="pay-mode-upi" data-mode="UPI" class="pay-mode-btn py-2.5 rounded-xl border border-espresso-200 bg-white text-espresso-700 font-semibold text-sm flex items-center justify-center gap-2">
+                  <i data-lucide="smartphone" class="w-4 h-4"></i> Counter UPI
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 active:scale-[0.99] transition">
+              Confirm &amp; Credit Wallet
+            </button>
+          </form>
+        </div>
+
+        <!-- Right Column: Price + Relay Control + Audit Ledger -->
+        <div class="lg:col-span-6 space-y-5">
+          <!-- Price & Machine Settings -->
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-espresso-600"></i>
+                Price &amp; ESP32 Machine Settings
+              </h3>
+              <button id="btn-owner-toggle-machine" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Online</button>
+            </div>
+
+            <!-- Dynamic Cup Price Form -->
+            <form id="owner-price-form" class="flex items-end gap-2.5">
+              <div class="flex-1">
+                <label for="owner-price-input" class="block text-xs font-semibold text-espresso-800 mb-1">Price per Cup (₹)</label>
+                <input id="owner-price-input" type="number" min="1" max="500" step="1" value="15" required class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-sm font-extrabold text-espresso-950 focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-espresso-900 hover:bg-espresso-800 text-white text-xs font-bold transition h-[38px]">
+                Update Price
+              </button>
+            </form>
+
+            <div>
+              <div class="flex items-center justify-between text-xs text-espresso-800 mb-1">
+                <span>Pour Duration (Relay ON time)</span>
+                <span id="pour-duration-label" class="font-mono font-bold text-espresso-950">6.0s (6000 ms)</span>
+              </div>
+              <input id="pour-duration-slider" type="range" min="3000" max="10000" step="250" value="6000" class="w-full accent-espresso-700 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Audit Ledger & Refund -->
+          <div class="bg-white rounded-2xl border border-espresso-200/70 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-espresso-950 flex items-center gap-2">
+                <i data-lucide="receipt" class="w-4 h-4 text-espresso-600"></i>
+                Audit Ledger &amp; Quick Refund
+              </h3>
+              <span id="owner-tx-count" class="text-xs text-espresso-700/70">0 records</span>
+            </div>
+            <div id="owner-tx-list" class="divide-y divide-espresso-100 max-h-56 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Registered Consumers Directory -->
+      <div class="bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-extrabold text-base text-espresso-950 flex items-center gap-2">
+              <i data-lucide="users" class="w-5 h-5 text-espresso-600"></i>
+              Registered Consumers Directory
+            </h3>
+            <p class="text-xs text-espresso-700/75">All registered library members, wallet balances, and consumption counts</p>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-espresso-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="owner-consumer-search" type="text" placeholder="Search name, ID, email..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-espresso-200 text-xs focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-espresso-200 text-[11px] uppercase tracking-wider text-espresso-700/80">
+                <th class="py-2.5 pr-3 font-bold">Consumer</th>
+                <th class="py-2.5 px-3 font-bold">Member ID</th>
+                <th class="py-2.5 px-3 font-bold">Contact</th>
+                <th class="py-2.5 px-3 font-bold">Wallet</th>
+                <th class="py-2.5 px-3 font-bold">Cups Bought</th>
+                <th class="py-2.5 pl-3 font-bold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="owner-consumers-tbody" class="divide-y divide-espresso-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: ESP32 MONITOR PAGE (#/esp32) ==================== -->
+    <section id="page-esp32" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-espresso-950 text-white rounded-3xl p-6 shadow-lg space-y-5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+                <i data-lucide="cpu" class="w-5 h-5 text-espresso-300"></i>
+              </div>
+              <div>
+                <h2 class="font-extrabold text-base">ESP32-WROOM Relay</h2>
+                <p class="text-[11px] font-mono text-espresso-300">ID: MACHINE-LIB-01 · TLS 1.2+</p>
+              </div>
+            </div>
+            <span id="esp-state-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">IDLE</span>
+          </div>
+
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-espresso-300 font-semibold">GPIO 26 · Pump Relay</p>
+              <p id="esp-relay-text" class="mt-1 text-lg font-extrabold text-white">RELAY OFF (Closed)</p>
+              <p id="esp-relay-sub" class="text-xs text-espresso-300/80">Waiting for HMAC-signed job...</p>
+            </div>
+            <div id="esp-relay-led" class="w-12 h-12 rounded-2xl bg-espresso-900 border border-espresso-700 flex items-center justify-center transition-all">
+              <i data-lucide="power" class="w-6 h-6 text-espresso-500"></i>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <button id="btn-esp-toggle-online" class="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition flex items-center justify-center gap-2">
+              <i data-lucide="wifi-off" class="w-4 h-4"></i>
+              <span id="btn-esp-online-label">Simulate Wi-Fi Offline (Test Safety Block)</span>
+            </button>
+            <button id="btn-simulate-hack" class="w-full py-2.5 px-4 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-xs font-bold text-red-200 transition flex items-center justify-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              <span>Simulate Forged / Tampered Dispense Attack</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-espresso-200/70 p-6 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-extrabold text-sm text-espresso-950 flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-espresso-600"></i>
+              Live HMAC-SHA256 Verification Stream
+            </h3>
+            <button id="btn-clear-esp-log" class="text-xs font-semibold text-espresso-700 hover:text-espresso-950">Clear</button>
+          </div>
+          <div id="esp-crypto-log" class="flex-1 bg-slate-950 text-slate-100 font-mono text-xs rounded-2xl p-4 space-y-2.5 overflow-y-auto max-h-96 min-h-[280px]"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Scan & Slide-to-Pour Modal -->
+  <div id="modal-scan" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 relative">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-lg text-espresso-950" id="scan-modal-title">Scan Machine QR</h3>
+        <button id="btn-close-scan" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="scan-step-camera" class="space-y-4">
+        <div class="relative rounded-2xl overflow-hidden bg-espresso-950 aspect-video flex items-center justify-center">
+          <video id="qr-video" class="hidden w-full h-full object-cover" playsinline muted></video>
+          <div id="qr-camera-fallback" class="text-center p-5 text-espresso-200 space-y-2">
+            <i data-lucide="camera" class="w-10 h-10 mx-auto text-espresso-400"></i>
+            <p class="text-xs font-medium">Point camera at the coffee machine QR sticker—or tap below to simulate scanning <strong class="font-mono text-white">MACHINE-LIB-01</strong>.</p>
+          </div>
+          <div class="absolute inset-6 border-2 border-dashed border-espresso-300/70 rounded-xl pointer-events-none"></div>
+        </div>
+        <button id="btn-simulate-machine-scan" class="w-full py-3.5 rounded-xl wallet-gradient text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-2">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          Scan MACHINE-LIB-01 (Demo)
+        </button>
+      </div>
+
+      <div id="scan-step-confirm" class="hidden space-y-4">
+        <div class="rounded-2xl bg-espresso-50 border border-espresso-200 p-4 flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-espresso-900 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="coffee" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="font-extrabold text-sm text-espresso-950">Library Coffee Dispenser #1</p>
+            <p class="text-xs text-espresso-700">Place your cup under the nozzle first · <strong id="confirm-price-text">₹15</strong> will be deducted</p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="relative">
+            <input id="slide-to-pour-input" type="range" min="0" max="100" value="0" class="pour-slider" />
+            <span id="slide-to-pour-label" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white tracking-wide uppercase pl-8">
+              Slide right to pour ₹15 →
+            </span>
+          </div>
+          <p class="text-[11px] text-center text-espresso-700/75">Slide all the way to the right to prevent accidental pours.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Machine QR Sticker Modal -->
+  <div id="modal-machine-qr" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-espresso-950">Machine QR Sticker</h3>
+        <button id="btn-close-machine-qr" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 rounded-2xl border-2 border-dashed border-espresso-300 bg-espresso-50/50 space-y-3">
+        <p id="sticker-price-title" class="font-extrabold text-lg text-espresso-950">Scan for ₹15 Coffee</p>
+        <div id="machine-qr-box" class="qr-box w-44 h-44 bg-white p-2 rounded-xl shadow mx-auto"></div>
+        <p class="font-mono text-xs font-bold text-espresso-800">MACHINE-LIB-01</p>
+        <p class="text-[11px] text-espresso-700/80">Print and tape this sticker onto your coffee dispenser.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Supabase Live Config Modal -->
+  <div id="modal-config" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base text-espresso-950">GitHub Pages + Supabase Setup</h3>
+        <button id="btn-close-config" class="p-1.5 rounded-full hover:bg-espresso-100 text-espresso-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-espresso-700/85">
+        Leave blank to run in <strong>Demo Mode</strong>. When hosted on GitHub Pages, paste your free Supabase credentials (with <code class="bg-espresso-100 px-1 rounded">supabase_setup.sql</code> applied) to enable live auth &amp; database sync.
+      </p>
+      <form id="config-form" class="space-y-3">
+        <div>
+          <label for="cfg-url" class="block text-xs font-semibold text-espresso-800 mb-1">Supabase Project URL</label>
+          <input id="cfg-url" type="url" placeholder="https://your-project.supabase.co" class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div>
+          <label for="cfg-key" class="block text-xs font-semibold text-espresso-800 mb-1">Supabase Anon Public Key</label>
+          <input id="cfg-key" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full px-3 py-2 rounded-xl border border-espresso-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-espresso-600" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl wallet-gradient text-white font-bold text-xs">Save Settings</button>
+          <button type="button" id="btn-reset-demo" class="px-3.5 py-2.5 rounded-xl bg-espresso-100 hover:bg-espresso-200 text-espresso-900 font-bold text-xs">Reset Demo Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-espresso-950 text-white text-xs font-semibold shadow-xl flex items-center gap-2 max-w-sm">
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    (() => {
+      const MACHINE_ID = 'MACHINE-LIB-01';
+      const DEMO_MACHINE_SECRET = 'brewpass_demo_hmac_256_secret_key_9f8e7d6c5b4a';
+      const STORAGE_KEY = 'brewpass_state_v2';
+
+      const defaultState = () => ({
+        session: null, // { id, name, email, role: 'customer' | 'owner' }
+        coffeePrice: 15,
+        payMode: 'CASH',
+        machineOnline: true,
+        pourDurationMs: 6000,
+        relayActive: false,
+        consumerSearch: '',
+        supabaseUrl: '',
+        supabaseAnonKey: '',
+        owners: [
+          { id: 'OWN-01', name: 'Library Counter Admin', email: 'owner@library.in', pass: 'owner123', role: 'owner' }
+        ],
+        members: [
+          { id: 'LIB-101', name: 'Aarav Sharma', email: 'aarav@library.in', phone: '9876500101', pass: '123456', balance: 150, role: 'customer' },
+          { id: 'LIB-102', name: 'Priya Verma', email: 'priya@library.in', phone: '9876500102', pass: '123456', balance: 45, role: 'customer' },
+          { id: 'LIB-103', name: 'Rohan Das', email: 'rohan@library.in', phone: '9876500103', pass: '123456', balance: 1000, role: 'customer' }
+        ],
+        transactions: [
+          { id: 'TX-1001', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'TOPUP', amount: 180, mode: 'UPI', time: new Date(Date.now() - 86400000).toISOString(), refunded: false },
+          { id: 'TX-1002', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'DISPENSE', amount: -15, mode: 'WALLET', time: new Date(Date.now() - 3600000 * 5).toISOString(), refunded: false },
+          { id: 'TX-1003', memberId: 'LIB-101', memberName: 'Aarav Sharma', type: 'DISPENSE', amount: -15, mode: 'WALLET', time: new Date(Date.now() - 3600000 * 2).toISOString(), refunded: false },
+          { id: 'TX-1004', memberId: 'LIB-103', memberName: 'Rohan Das', type: 'TOPUP', amount: 1000, mode: 'CASH', time: new Date(Date.now() - 3600000 * 3).toISOString(), refunded: false }
+        ],
+        espLogs: [
+          { time: new Date().toLocaleTimeString(), level: 'INFO', text: 'ESP32 booted · TLS 1.2 Root CA pinned · Listening for HMAC-SHA256 signed jobs on MACHINE-LIB-01.' }
+        ]
+      });
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          return { ...defaultState(), ...parsed, relayActive: false };
+        } catch {
+          return defaultState();
+        }
+      }
+
+      let state = loadState();
+      let activePourTimer = null;
+      let cameraStream = null;
+      let scanInterval = null;
+      let toastTimer = null;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            session: state.session,
+            coffeePrice: state.coffeePrice,
+            machineOnline: state.machineOnline,
+            pourDurationMs: state.pourDurationMs,
+            supabaseUrl: state.supabaseUrl,
+            supabaseAnonKey: state.supabaseAnonKey,
+            members: state.members,
+            transactions: state.transactions,
+            espLogs: state.espLogs.slice(0, 40)
+          }));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+
+      function getCurrentRoute() {
+        const h = (window.location.hash || '').replace(/^#/, '');
+        if (h === '/customer' || h === '/owner' || h === '/esp32' || h === '/auth') return h;
+        if (!state.session) return '/auth';
+        return state.session.role === 'owner' ? '/owner' : '/customer';
+      }
+
+      function navigate(route) {
+        if (window.location.hash !== '#' + route) {
+          window.location.hash = '#' + route;
+        }
+        renderAll();
+      }
+
+      // ---- Real Web Crypto HMAC-SHA256 ----
+      async function computeHmacSha256(secret, message) {
+        if (window.crypto && window.crypto.subtle) {
+          const enc = new TextEncoder();
+          const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+          const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+          return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        let h = 2166136261;
+        const s = secret + '|' + message;
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return ('00000000' + (h >>> 0).toString(16)).slice(-8).repeat(8);
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function addEspLog(level, text) {
+        state.espLogs.unshift({ time: new Date().toLocaleTimeString(), level, text });
+        if (state.espLogs.length > 40) state.espLogs.pop();
+        saveState();
+        renderEspLogs();
+      }
+
+      function renderQr(containerId, text) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        try {
+          if (typeof window.qrcode === 'function') {
+            const qr = window.qrcode(0, 'M');
+            qr.addData(text);
+            qr.make();
+            el.innerHTML = qr.createSvgTag({ scalable: true, margin: 1 });
+            return;
+          }
+        } catch {
+          // Fall through to deterministic SVG QR
+        }
+        const n = 21;
+        let hash = 2166136261;
+        for (let i = 0; i < text.length; i++) {
+          hash ^= text.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const cells = [];
+        const isFinder = (r, c) => ((r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7));
+        const finderFill = (r, c) => {
+          const lr = r >= n - 7 ? r - (n - 7) : r;
+          const lc = c >= n - 7 ? c - (n - 7) : c;
+          return lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+        };
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            let on = false;
+            if (isFinder(r, c)) {
+              on = finderFill(r, c);
+            } else if ((r === 7 && c < 8) || (c === 7 && r < 8) || (r === 7 && c >= n - 8) || (c === n - 8 && r < 8) || (r === n - 8 && c < 8) || (c === 7 && r >= n - 8)) {
+              on = false;
+            } else {
+              hash = Math.imul(hash ^ (r * 31 + c * 17), 16777619);
+              on = ((hash >>> 0) % 100) < 48;
+            }
+            if (on) cells.push(`<rect x="${c + 1}" y="${r + 1}" width="1" height="1" fill="#26120b"/>`);
+          }
+        }
+        el.innerHTML = `<svg viewBox="0 0 ${n + 2} ${n + 2}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${n + 2}" height="${n + 2}" fill="#ffffff"/>${cells.join('')}</svg>`;
+      }
+
+      function initials(name) {
+        return (name || 'U').split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+      }
+
+      function formatTime(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        } catch {
+          return '';
+        }
+      }
+
+      function getSignedInMember() {
+        if (!state.session || state.session.role !== 'customer') return null;
+        return state.members.find(m => m.id === state.session.id) || null;
+      }
+
+      // ---- Route Guard & Rendering ----
+      function renderAll() {
+        let route = getCurrentRoute();
+
+        // Enforce role-based page separation
+        if (!state.session && route !== '/auth') {
+          route = '/auth';
+          window.location.hash = '#/auth';
+        } else if (state.session && state.session.role === 'customer' && route !== '/customer') {
+          route = '/customer';
+          window.location.hash = '#/customer';
+        } else if (state.session && state.session.role === 'owner' && route !== '/owner' && route !== '/esp32') {
+          route = '/owner';
+          window.location.hash = '#/owner';
+        }
+
+        document.getElementById('header-price-badge').textContent = `₹${state.coffeePrice} / cup`;
+        document.getElementById('header-route-label').textContent = `page: ${route}`;
+
+        document.getElementById('page-auth').classList.toggle('hidden', route !== '/auth');
+        document.getElementById('page-customer').classList.toggle('hidden', route !== '/customer');
+        document.getElementById('page-owner').classList.toggle('hidden', route !== '/owner');
+        document.getElementById('page-esp32').classList.toggle('hidden', route !== '/esp32');
+
+        const isOwner = state.session && state.session.role === 'owner';
+        document.getElementById('owner-nav-pills').classList.toggle('hidden', !isOwner);
+        const signOutBtn = document.getElementById('btn-sign-out');
+        signOutBtn.classList.toggle('hidden', !state.session);
+        signOutBtn.classList.toggle('flex', Boolean(state.session));
+
+        if (isOwner) {
+          const navOwner = document.getElementById('nav-owner');
+          const navEsp = document.getElementById('nav-esp32');
+          navOwner.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ' + (route === '/owner' ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-800 hover:text-espresso-950');
+          navEsp.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 ' + (route === '/esp32' ? 'bg-white text-espresso-950 shadow-sm' : 'text-espresso-800 hover:text-espresso-950');
+          const dot = document.getElementById('nav-esp-dot');
+          dot.className = 'w-2 h-2 rounded-full ' + (state.relayActive ? 'bg-amber-500 animate-ping' : state.machineOnline ? 'bg-emerald-500' : 'bg-red-500');
+        }
+
+        const isLive = Boolean(state.supabaseUrl && state.supabaseAnonKey);
+        document.getElementById('mode-label').textContent = isLive ? 'Supabase Live' : 'Demo Mode';
+        document.getElementById('mode-dot').className = 'w-2 h-2 rounded-full ' + (isLive ? 'bg-emerald-500' : 'bg-amber-500');
+
+        if (route === '/customer') renderCustomer();
+        if (route === '/owner') renderOwner();
+        if (route === '/esp32') renderEsp32();
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function renderCustomer() {
+        const member = getSignedInMember();
+        if (!member) return;
+        const price = state.coffeePrice;
+
+        document.getElementById('cust-avatar').textContent = initials(member.name);
+        document.getElementById('cust-name-display').textContent = member.name;
+        document.getElementById('cust-id-badge').textContent = member.id;
+        document.getElementById('cust-contact-display').textContent = `${member.email}${member.phone ? ' · ' + member.phone : ''}`;
+        document.getElementById('cust-balance').textContent = '₹' + member.balance.toLocaleString('en-IN');
+
+        const cups = Math.floor(member.balance / price);
+        document.getElementById('cust-cups-left').textContent = `${cups} ${cups === 1 ? 'cup' : 'cups'} left`;
+        document.getElementById('cust-low-balance').classList.toggle('hidden', member.balance >= price * 2);
+        document.getElementById('btn-scan-label').textContent = `Scan to Pour (₹${price})`;
+
+        const pill = document.getElementById('cust-machine-pill');
+        const scanBtn = document.getElementById('btn-scan-machine');
+        if (state.machineOnline) {
+          pill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold';
+          pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Machine Online</span>';
+          scanBtn.disabled = state.relayActive;
+          scanBtn.classList.toggle('opacity-50', state.relayActive);
+        } else {
+          pill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-400/30 text-red-200 text-xs font-semibold';
+          pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400"></span><span>Machine Offline</span>';
+          scanBtn.disabled = true;
+          scanBtn.classList.add('opacity-50');
+        }
+
+        document.getElementById('cust-qr-code-text').textContent = member.id;
+        renderQr('cust-qr-container', `BREWPASS_USER:${member.id}`);
+
+        const packs = [price * 10, price * 30, 1000];
+        document.getElementById('topup-packs-grid').innerHTML = packs.map(amt => {
+          const c = Math.floor(amt / price);
+          const rem = amt % price;
+          return `
+            <div class="bg-white rounded-xl p-2 border border-espresso-200/60">
+              <p class="font-extrabold text-sm text-espresso-950">₹${amt.toLocaleString('en-IN')}</p>
+              <p class="text-[11px] text-espresso-700">${c} cups${rem ? ` + ₹${rem}` : ''}</p>
+            </div>
+          `;
+        }).join('');
+
+        const myTx = state.transactions.filter(t => t.memberId === member.id);
+        document.getElementById('cust-tx-count').textContent = `${myTx.length} ${myTx.length === 1 ? 'entry' : 'entries'}`;
+        const list = document.getElementById('cust-tx-list');
+        if (!myTx.length) {
+          list.innerHTML = '<p class="py-6 text-center text-xs text-espresso-700/60">No transactions yet. Top up at the library counter to get started.</p>';
+        } else {
+          list.innerHTML = myTx.map(t => {
+            const isCredit = t.amount > 0;
+            const label = t.type === 'TOPUP' ? `Counter Top-Up (${t.mode})` : t.type === 'REFUND' ? 'Counter Refund' : 'Coffee Dispensed';
+            return `
+              <div class="py-3 flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-sm font-semibold text-espresso-950">${label}</p>
+                  <p class="text-[11px] text-espresso-700/70">${formatTime(t.time)} · <span class="font-mono">${t.id}</span></p>
+                </div>
+                <span class="text-sm font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">
+                  ${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}
+                </span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderOwner() {
+        const cashTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'CASH').reduce((s, t) => s + t.amount, 0);
+        const upiTotal = state.transactions.filter(t => t.type === 'TOPUP' && t.mode === 'UPI').reduce((s, t) => s + t.amount, 0);
+        const dispenses = state.transactions.filter(t => t.type === 'DISPENSE' && !t.refunded);
+        const consumedRev = dispenses.reduce((s, t) => s + Math.abs(t.amount), 0);
+        const floatTotal = state.members.reduce((s, m) => s + m.balance, 0);
+
+        document.getElementById('kpi-cash').textContent = '₹' + cashTotal.toLocaleString('en-IN');
+        document.getElementById('kpi-upi').textContent = '₹' + upiTotal.toLocaleString('en-IN');
+        document.getElementById('kpi-cups').textContent = String(dispenses.length);
+        document.getElementById('kpi-cups-rev').textContent = `₹${consumedRev.toLocaleString('en-IN')} consumed`;
+        document.getElementById('kpi-members').textContent = String(state.members.length);
+        document.getElementById('kpi-float').textContent = `₹${floatTotal.toLocaleString('en-IN')} wallet float`;
+
+        const sel = document.getElementById('owner-member-select');
+        const prevVal = sel.value || (state.members[0] && state.members[0].id);
+        sel.innerHTML = state.members.map(m =>
+          `<option value="${m.id}" ${m.id === prevVal ? 'selected' : ''}>${m.name} (${m.id}) — Bal: ₹${m.balance}</option>`
+        ).join('');
+
+        document.getElementById('owner-price-input').value = String(state.coffeePrice);
+        document.getElementById('pour-duration-slider').value = String(state.pourDurationMs);
+        document.getElementById('pour-duration-label').textContent = `${(state.pourDurationMs / 1000).toFixed(2)}s (${state.pourDurationMs} ms)`;
+
+        const toggleBtn = document.getElementById('btn-owner-toggle-machine');
+        toggleBtn.textContent = state.machineOnline ? 'Online' : 'Offline';
+        toggleBtn.className = 'text-xs font-bold px-2.5 py-1 rounded-full ' + (state.machineOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
+
+        // Audit ledger
+        document.getElementById('owner-tx-count').textContent = `${state.transactions.length} records`;
+        document.getElementById('owner-tx-list').innerHTML = state.transactions.map(t => {
+          const isCredit = t.amount > 0;
+          const canRefund = t.type === 'DISPENSE' && !t.refunded;
+          return `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-espresso-950 truncate">
+                  ${t.memberName} <span class="font-mono font-normal text-espresso-700">(${t.memberId})</span>
+                </p>
+                <p class="text-[11px] text-espresso-700/75">
+                  ${t.type === 'TOPUP' ? `Top-Up · ${t.mode}` : t.type === 'REFUND' ? `Refunded ₹${Math.abs(t.amount)}` : 'Coffee Dispensed'} · ${formatTime(t.time)}
+                </p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-extrabold ${isCredit ? 'text-emerald-700' : 'text-espresso-900'}">
+                  ${isCredit ? '+' : '-'}₹${Math.abs(t.amount)}
+                </span>
+                ${canRefund ? `<button data-refund-id="${t.id}" class="btn-refund text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 transition">Refund</button>` : ''}
+                ${t.refunded ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Refunded</span>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Registered Consumers Directory
+        const q = (state.consumerSearch || '').toLowerCase();
+        const filtered = state.members.filter(m =>
+          m.name.toLowerCase().includes(q) ||
+          m.id.toLowerCase().includes(q) ||
+          (m.email || '').toLowerCase().includes(q) ||
+          (m.phone || '').toLowerCase().includes(q)
+        );
+        const tbody = document.getElementById('owner-consumers-tbody');
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-espresso-700/60">No matching consumers found.</td></tr>';
+        } else {
+          tbody.innerHTML = filtered.map(m => {
+            const bought = state.transactions.filter(t => t.memberId === m.id && t.type === 'DISPENSE' && !t.refunded).length;
+            const left = Math.floor(m.balance / state.coffeePrice);
+            return `
+              <tr class="hover:bg-espresso-50/50 transition">
+                <td class="py-3 pr-3 font-bold text-espresso-950">${m.name}</td>
+                <td class="py-3 px-3 font-mono text-espresso-800">${m.id}</td>
+                <td class="py-3 px-3 text-espresso-700">${m.email}${m.phone ? `<br/><span class="text-[11px] text-espresso-700/70">${m.phone}</span>` : ''}</td>
+                <td class="py-3 px-3">
+                  <span class="font-extrabold text-espresso-950">₹${m.balance.toLocaleString('en-IN')}</span>
+                  <span class="text-[11px] text-espresso-700/75 block">${left} cups left</span>
+                </td>
+                <td class="py-3 px-3 font-semibold text-espresso-900">${bought} cups</td>
+                <td class="py-3 pl-3 text-right">
+                  <button data-topup-member="${m.id}" class="btn-quick-topup px-2.5 py-1.5 rounded-lg bg-espresso-100 hover:bg-espresso-200 text-espresso-900 font-bold text-[11px] transition">
+                    + Top Up
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderEsp32() {
+        const badge = document.getElementById('esp-state-badge');
+        const relayText = document.getElementById('esp-relay-text');
+        const relaySub = document.getElementById('esp-relay-sub');
+        const led = document.getElementById('esp-relay-led');
+        const onlineLabel = document.getElementById('btn-esp-online-label');
+
+        if (!state.machineOnline) {
+          badge.textContent = 'OFFLINE';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-400/30';
+          relayText.textContent = 'RELAY LOCKED (Offline)';
+          relaySub.textContent = 'Heartbeat paused — Customer app blocks scans.';
+          led.className = 'w-12 h-12 rounded-2xl bg-red-950 border border-red-700 flex items-center justify-center';
+          onlineLabel.textContent = 'Bring ESP32 Back Online';
+        } else if (state.relayActive) {
+          badge.textContent = 'POURING';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30';
+          relayText.textContent = 'RELAY ON (Pump Active)';
+          relaySub.textContent = `Energizing GPIO 26 for ${(state.pourDurationMs / 1000).toFixed(1)}s...`;
+          led.className = 'w-12 h-12 rounded-2xl bg-emerald-500 border border-emerald-300 flex items-center justify-center shadow-lg shadow-emerald-500/40';
+          onlineLabel.textContent = 'Simulate Wi-Fi Offline (Test Safety Block)';
+        } else {
+          badge.textContent = 'IDLE';
+          badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+          relayText.textContent = 'RELAY OFF (Closed)';
+          relaySub.textContent = 'Listening for HMAC-SHA256 signed jobs...';
+          led.className = 'w-12 h-12 rounded-2xl bg-espresso-900 border border-espresso-700 flex items-center justify-center';
+          onlineLabel.textContent = 'Simulate Wi-Fi Offline (Test Safety Block)';
+        }
+        renderEspLogs();
+      }
+
+      function renderEspLogs() {
+        const box = document.getElementById('esp-crypto-log');
+        if (!box) return;
+        box.innerHTML = state.espLogs.map(l => {
+          const color = l.level === 'ERR' ? 'text-red-400' : l.level === 'OK' ? 'text-emerald-400' : 'text-amber-300';
+          return `<div><span class="text-slate-500">[${l.time}]</span> <span class="${color} font-bold">[${l.level}]</span> <span class="text-slate-200 break-all">${l.text}</span></div>`;
+        }).join('');
+      }
+
+      // ---- Core Dispense & Crypto ----
+      async function executeDispense() {
+        const member = getSignedInMember();
+        const price = state.coffeePrice;
+        if (!member) return;
+        if (!state.machineOnline) { showToast('Machine is offline. No money deducted.'); return; }
+        if (state.relayActive) { showToast('Dispenser is already pouring.'); return; }
+        if (member.balance < price) { showToast(`Need at least ₹${price}. Top up at the library counter.`); return; }
+
+        const jobId = 'JOB-' + Math.floor(100000 + Math.random() * 900000);
+        const expiresAt = Math.floor(Date.now() / 1000) + 30;
+        const durationMs = Math.min(state.pourDurationMs, 10000);
+        const payload = `${jobId}|${MACHINE_ID}|${durationMs}|${expiresAt}`;
+        const serverSig = await computeHmacSha256(DEMO_MACHINE_SECRET, payload);
+
+        member.balance -= price;
+        state.transactions.unshift({
+          id: jobId,
+          memberId: member.id,
+          memberName: member.name,
+          type: 'DISPENSE',
+          amount: -price,
+          mode: 'WALLET',
+          time: new Date().toISOString(),
+          refunded: false
+        });
+        saveState();
+
+        addEspLog('INFO', `Received ${jobId} · Payload: ${payload}`);
+        const localSig = await computeHmacSha256(DEMO_MACHINE_SECRET, payload);
+        if (localSig !== serverSig || Math.floor(Date.now() / 1000) > expiresAt) {
+          addEspLog('ERR', `HMAC MISMATCH or EXPIRED on ${jobId}. Relay kept OFF.`);
+          return;
+        }
+
+        addEspLog('OK', `HMAC-SHA256 VALID (${localSig.slice(0, 16)}...) · Claimed ${jobId} → GPIO 26 HIGH for ${durationMs}ms`);
+        state.relayActive = true;
+        renderAll();
+
+        const banner = document.getElementById('cust-dispense-status');
+        const bar = document.getElementById('dispense-progress-bar');
+        const cd = document.getElementById('dispense-countdown');
+        const title = document.getElementById('dispense-status-title');
+        const sub = document.getElementById('dispense-status-sub');
+        banner.classList.remove('hidden');
+        title.textContent = 'HMAC Verified · Pouring Coffee...';
+        sub.textContent = `Relay active on ${MACHINE_ID} (Job ${jobId}). Keep your cup steady.`;
+
+        const start = Date.now();
+        clearInterval(activePourTimer);
+        activePourTimer = setInterval(() => {
+          const elapsed = Date.now() - start;
+          bar.style.width = Math.min(100, (elapsed / durationMs) * 100) + '%';
+          cd.textContent = Math.max(0, (durationMs - elapsed) / 1000).toFixed(1) + 's';
+          if (elapsed >= durationMs) {
+            clearInterval(activePourTimer);
+            state.relayActive = false;
+            title.textContent = 'Coffee Ready! Enjoy your cup.';
+            sub.textContent = `Relay closed safely · ₹${price} deducted · Remaining balance ₹${member.balance}.`;
+            addEspLog('OK', `${jobId} COMPLETED · GPIO 26 LOW · Job marked consumed.`);
+            renderAll();
+            setTimeout(() => banner.classList.add('hidden'), 4500);
+          }
+        }, 80);
+      }
+
+      async function simulateTamperedAttack() {
+        const fakeJobId = 'FAKE-' + Math.floor(100000 + Math.random() * 900000);
+        const expiresAt = Math.floor(Date.now() / 1000) + 30;
+        const payload = `${fakeJobId}|${MACHINE_ID}|6000|${expiresAt}`;
+        const forgedSig = 'deadbeef00112233445566778899aabbccddeeff00112233445566778899aabb';
+        const expectedSig = await computeHmacSha256(DEMO_MACHINE_SECRET, payload);
+        addEspLog('INFO', `Incoming job ${fakeJobId} (forged without server secret)`);
+        addEspLog('ERR', `HMAC MISMATCH! Got ${forgedSig.slice(0, 16)}... expected ${expectedSig.slice(0, 16)}... → BLOCKED. Relay stays OFF.`);
+        showToast('Tampered request blocked by ESP32 HMAC check!');
+      }
+
+      // ---- Camera Helpers ----
+      function stopCamera() {
+        clearInterval(scanInterval);
+        scanInterval = null;
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+        document.getElementById('qr-video').classList.add('hidden');
+        document.getElementById('qr-camera-fallback').classList.remove('hidden');
+      }
+
+      async function startCamera(onDetected) {
+        stopCamera();
+        const video = document.getElementById('qr-video');
+        const fallback = document.getElementById('qr-camera-fallback');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          video.srcObject = cameraStream;
+          await video.play();
+          video.classList.remove('hidden');
+          fallback.classList.add('hidden');
+          if ('BarcodeDetector' in window) {
+            const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+            scanInterval = setInterval(async () => {
+              try {
+                const codes = await detector.detect(video);
+                if (codes.length && codes[0].rawValue) {
+                  stopCamera();
+                  onDetected(codes[0].rawValue);
+                }
+              } catch { /* ignore */ }
+            }, 400);
+          }
+        } catch { /* fallback button stays visible */ }
+      }
+
+      function proceedToPourConfirm() {
+        stopCamera();
+        document.getElementById('scan-modal-title').textContent = 'Confirm Coffee Pour';
+        document.getElementById('confirm-price-text').textContent = `₹${state.coffeePrice}`;
+        document.getElementById('slide-to-pour-label').textContent = `Slide right to pour ₹${state.coffeePrice} →`;
+        document.getElementById('scan-step-camera').classList.add('hidden');
+        document.getElementById('scan-step-confirm').classList.remove('hidden');
+        document.getElementById('slide-to-pour-input').value = '0';
+      }
+
+      // ---- Auth Handlers ----
+      document.getElementById('tab-signin').addEventListener('click', () => {
+        document.getElementById('form-signin').classList.remove('hidden');
+        document.getElementById('form-signup').classList.add('hidden');
+        document.getElementById('tab-signin').className = 'py-2 rounded-lg text-xs font-bold bg-white text-espresso-950 shadow-sm transition';
+        document.getElementById('tab-signup').className = 'py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition';
+      });
+      document.getElementById('tab-signup').addEventListener('click', () => {
+        document.getElementById('form-signin').classList.add('hidden');
+        document.getElementById('form-signup').classList.remove('hidden');
+        document.getElementById('tab-signup').className = 'py-2 rounded-lg text-xs font-bold bg-white text-espresso-950 shadow-sm transition';
+        document.getElementById('tab-signin').className = 'py-2 rounded-lg text-xs font-bold text-espresso-700 hover:text-espresso-950 transition';
+      });
+
+      document.getElementById('btn-demo-consumer').addEventListener('click', () => {
+        document.getElementById('signin-email').value = 'aarav@library.in';
+        document.getElementById('signin-password').value = '123456';
+        document.getElementById('form-signin').requestSubmit();
+      });
+      document.getElementById('btn-demo-owner').addEventListener('click', () => {
+        document.getElementById('signin-email').value = 'owner@library.in';
+        document.getElementById('signin-password').value = 'owner123';
+        document.getElementById('form-signin').requestSubmit();
+      });
+
+      document.getElementById('form-signin').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const ident = document.getElementById('signin-email').value.trim().toLowerCase();
+        const pass = document.getElementById('signin-password').value;
+        const err = document.getElementById('signin-error');
+
+        const owner = state.owners.find(o => o.email.toLowerCase() === ident && o.pass === pass);
+        if (owner) {
+          state.session = { id: owner.id, name: owner.name, email: owner.email, role: 'owner' };
+          err.classList.add('hidden');
+          saveState();
+          navigate('/owner');
+          showToast('Signed in to Owner Counter');
+          return;
+        }
+
+        const member = state.members.find(m =>
+          (m.email.toLowerCase() === ident || m.id.toLowerCase() === ident) && m.pass === pass
+        );
+        if (member) {
+          state.session = { id: member.id, name: member.name, email: member.email, role: 'customer' };
+          err.classList.add('hidden');
+          saveState();
+          navigate('/customer');
+          showToast(`Welcome back, ${member.name}!`);
+          return;
+        }
+
+        err.textContent = 'Invalid email/ID or password. Use Demo buttons below or register a new account.';
+        err.classList.remove('hidden');
+      });
+
+      document.getElementById('form-signup').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('signup-name').value.trim();
+        const email = document.getElementById('signup-email').value.trim().toLowerCase();
+        const phone = document.getElementById('signup-phone').value.trim();
+        const pass = document.getElementById('signup-password').value;
+        const err = document.getElementById('signup-error');
+
+        if (state.members.some(m => m.email.toLowerCase() === email)) {
+          err.textContent = 'An account with this email already exists.';
+          err.classList.remove('hidden');
+          return;
+        }
+        const newId = `LIB-${101 + state.members.length}`;
+        const newMember = { id: newId, name, email, phone, pass, balance: 0, role: 'customer' };
+        state.members.push(newMember);
+        state.session = { id: newId, name, email, role: 'customer' };
+        err.classList.add('hidden');
+        saveState();
+        navigate('/customer');
+        showToast(`Account ${newId} created! Show your QR at the counter to top up.`);
+      });
+
+      document.getElementById('btn-sign-out').addEventListener('click', () => {
+        state.session = null;
+        saveState();
+        navigate('/auth');
+        showToast('Signed out');
+      });
+
+      // ---- Customer Listeners ----
+      document.getElementById('btn-scan-machine').addEventListener('click', () => {
+        const member = getSignedInMember();
+        if (!member) return;
+        if (!state.machineOnline) { showToast('Coffee machine is offline right now.'); return; }
+        if (member.balance < state.coffeePrice) { showToast(`Need at least ₹${state.coffeePrice}. Show your QR at the counter to top up.`); return; }
+        document.getElementById('scan-modal-title').textContent = 'Scan Machine QR';
+        document.getElementById('scan-step-camera').classList.remove('hidden');
+        document.getElementById('scan-step-confirm').classList.add('hidden');
+        document.getElementById('slide-to-pour-input').value = '0';
+        document.getElementById('modal-scan').classList.remove('hidden');
+        startCamera((val) => {
+          if (val.includes(MACHINE_ID) || val.startsWith('MACHINE-')) proceedToPourConfirm();
+          else showToast('Unrecognized QR. Please scan the coffee machine sticker.');
+        });
+      });
+
+      document.getElementById('btn-jump-topup').addEventListener('click', () => {
+        document.getElementById('topup-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      document.getElementById('btn-close-scan').addEventListener('click', () => {
+        stopCamera();
+        document.getElementById('modal-scan').classList.add('hidden');
+      });
+      document.getElementById('btn-simulate-machine-scan').addEventListener('click', proceedToPourConfirm);
+
+      const slider = document.getElementById('slide-to-pour-input');
+      slider.addEventListener('input', () => {
+        const val = Number(slider.value);
+        document.getElementById('slide-to-pour-label').textContent = val > 85 ? 'Release to Pour!' : `Slide right to pour ₹${state.coffeePrice} →`;
+      });
+      slider.addEventListener('change', () => {
+        if (Number(slider.value) >= 92) {
+          document.getElementById('modal-scan').classList.add('hidden');
+          executeDispense();
+        } else {
+          slider.value = '0';
+          document.getElementById('slide-to-pour-label').textContent = `Slide right to pour ₹${state.coffeePrice} →`;
+        }
+      });
+
+      document.getElementById('btn-copy-id').addEventListener('click', () => {
+        const member = getSignedInMember();
+        if (!member) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(member.id).then(() => showToast(`Copied ${member.id}`)).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = member.id;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(`Copied ${member.id}`);
+          });
+        } else {
+          showToast(`Member ID: ${member.id}`);
+        }
+      });
+
+      // ---- Owner Listeners ----
+      document.querySelectorAll('.amt-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.getElementById('owner-amount-input').value = chip.dataset.amt;
+        });
+      });
+      document.querySelectorAll('.pay-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.payMode = btn.dataset.mode;
+          document.querySelectorAll('.pay-mode-btn').forEach(b => {
+            const active = b.dataset.mode === state.payMode;
+            b.className = 'pay-mode-btn py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (
+              active ? 'border-2 border-espresso-700 bg-espresso-50 text-espresso-950 font-bold'
+                     : 'border border-espresso-200 bg-white text-espresso-700 font-semibold'
+            );
+          });
+        });
+      });
+
+      document.getElementById('btn-owner-scan-cust').addEventListener('click', () => {
+        if (!state.members.length) return;
+        const target = state.members[0];
+        document.getElementById('owner-member-select').value = target.id;
+        showToast(`Scanned ${target.name} (${target.id})`);
+      });
+
+      document.getElementById('owner-topup-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const memberId = document.getElementById('owner-member-select').value;
+        const amt = parseInt(document.getElementById('owner-amount-input').value, 10);
+        if (!memberId || isNaN(amt) || amt < 1) { showToast('Enter a valid top-up amount.'); return; }
+        const member = state.members.find(m => m.id === memberId);
+        if (!member) return;
+        member.balance += amt;
+        state.transactions.unshift({
+          id: 'TOP-' + Math.floor(1000 + Math.random() * 9000),
+          memberId: member.id,
+          memberName: member.name,
+          type: 'TOPUP',
+          amount: amt,
+          mode: state.payMode,
+          time: new Date().toISOString(),
+          refunded: false
+        });
+        saveState();
+        renderOwner();
+        showToast(`Credited ₹${amt} (${state.payMode}) to ${member.name}`);
+      });
+
+      document.getElementById('owner-price-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newPrice = parseInt(document.getElementById('owner-price-input').value, 10);
+        if (isNaN(newPrice) || newPrice < 1 || newPrice > 500) {
+          showToast('Enter a price between ₹1 and ₹500.');
+          return;
+        }
+        state.coffeePrice = newPrice;
+        saveState();
+        renderAll();
+        showToast(`Cup price updated to ₹${newPrice} across all pages!`);
+      });
+
+      document.getElementById('owner-consumer-search').addEventListener('input', (e) => {
+        state.consumerSearch = e.target.value;
+        renderOwner();
+      });
+
+      document.getElementById('owner-consumers-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-quick-topup');
+        if (!btn) return;
+        const id = btn.dataset.topupMember;
+        document.getElementById('owner-member-select').value = id;
+        document.getElementById('owner-topup-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('owner-amount-input').focus();
+      });
+
+      document.getElementById('owner-tx-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-refund');
+        if (!btn) return;
+        const tx = state.transactions.find(t => t.id === btn.dataset.refundId);
+        if (!tx || tx.refunded) return;
+        const member = state.members.find(m => m.id === tx.memberId);
+        if (!member) return;
+        const refundAmt = Math.abs(tx.amount);
+        tx.refunded = true;
+        member.balance += refundAmt;
+        state.transactions.unshift({
+          id: 'REF-' + Math.floor(1000 + Math.random() * 9000),
+          memberId: member.id,
+          memberName: member.name,
+          type: 'REFUND',
+          amount: refundAmt,
+          mode: 'COUNTER',
+          time: new Date().toISOString(),
+          refunded: false
+        });
+        saveState();
+        renderOwner();
+        showToast(`Refunded ₹${refundAmt} to ${member.name}`);
+      });
+
+      document.getElementById('pour-duration-slider').addEventListener('input', (e) => {
+        state.pourDurationMs = parseInt(e.target.value, 10);
+        saveState();
+        renderOwner();
+      });
+
+      function toggleMachineOnline() {
+        state.machineOnline = !state.machineOnline;
+        addEspLog(state.machineOnline ? 'OK' : 'ERR', state.machineOnline
+          ? 'ESP32 reconnected to Wi-Fi · Heartbeat resumed.'
+          : 'ESP32 went OFFLINE · Customer app scan button locked.');
+        saveState();
+        renderAll();
+      }
+      document.getElementById('btn-owner-toggle-machine').addEventListener('click', toggleMachineOnline);
+      document.getElementById('btn-esp-toggle-online').addEventListener('click', toggleMachineOnline);
+
+      document.getElementById('btn-show-machine-qr').addEventListener('click', () => {
+        document.getElementById('sticker-price-title').textContent = `Scan for ₹${state.coffeePrice} Coffee`;
+        renderQr('machine-qr-box', MACHINE_ID);
+        document.getElementById('modal-machine-qr').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-machine-qr').addEventListener('click', () => {
+        document.getElementById('modal-machine-qr').classList.add('hidden');
+      });
+
+      document.getElementById('btn-simulate-hack').addEventListener('click', simulateTamperedAttack);
+      document.getElementById('btn-clear-esp-log').addEventListener('click', () => {
+        state.espLogs = [];
+        saveState();
+        renderEspLogs();
+      });
+
+      // Config Modal
+      document.getElementById('btn-open-config').addEventListener('click', () => {
+        document.getElementById('cfg-url').value = state.supabaseUrl || '';
+        document.getElementById('cfg-key').value = state.supabaseAnonKey || '';
+        document.getElementById('modal-config').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-config').addEventListener('click', () => {
+        document.getElementById('modal-config').classList.add('hidden');
+      });
+      document.getElementById('config-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.supabaseUrl = document.getElementById('cfg-url').value.trim();
+        state.supabaseAnonKey = document.getElementById('cfg-key').value.trim();
+        saveState();
+        document.getElementById('modal-config').classList.add('hidden');
+        renderAll();
+        showToast(state.supabaseUrl ? 'Supabase credentials saved!' : 'Switched to Demo Mode.');
+      });
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state = defaultState();
+        saveState();
+        document.getElementById('modal-config').classList.add('hidden');
+        navigate('/auth');
+        showToast('Demo data reset.');
+      });
+
+      window.addEventListener('hashchange', renderAll);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
