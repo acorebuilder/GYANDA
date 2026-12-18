@@ -1147,7 +1147,8 @@
         btn.disabled = true;
         btn.textContent = 'Creating account...';
         try {
-          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name, phone } } });
+          const redirectUrl = window.location.origin + window.location.pathname;
+          const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl, data: { full_name: name, phone } } });
           if (error) { errEl.textContent = error.message; errEl.classList.remove('hidden'); }
           else if (!data.session) { showToast('Account created! Confirm your email, then sign in.'); document.getElementById('tab-signin').click(); }
           else { await syncLiveData(); showToast('Account created! Welcome to Gyanda Coffee.'); }
@@ -1364,9 +1365,36 @@
         document.getElementById('modal-machine-qr').classList.add('hidden');
       });
 
+      // Handle email confirmation redirect hash (#access_token or #error)
+      function handleAuthRedirectHash() {
+        const hash = window.location.hash || '';
+        if (hash.includes('error_description=')) {
+          const params = new URLSearchParams(hash.replace(/^#/, ''));
+          const desc = params.get('error_description') || 'Email confirmation link expired or already used.';
+          const errEl = document.getElementById('signin-error');
+          if (errEl) {
+            errEl.textContent = desc.replace(/\+/g, ' ') + ' If you already confirmed your email, sign in below.';
+            errEl.classList.remove('hidden');
+          }
+          history.replaceState(null, '', window.location.pathname);
+        }
+      }
+
       // Boot
+      handleAuthRedirectHash();
       renderAll();
-      if (sb) syncLiveData();
+      if (sb) {
+        sb.auth.onAuthStateChange((event) => {
+          if (event === 'SIGNED_IN') {
+            if (window.location.hash.includes('access_token=')) {
+              history.replaceState(null, '', window.location.pathname);
+              showToast('Email confirmed! Welcome to Gyanda Coffee.');
+            }
+            syncLiveData();
+          }
+        });
+        syncLiveData();
+      }
     })();
   </script>
 </body>
